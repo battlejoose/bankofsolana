@@ -1,0 +1,49 @@
+# Perpetual Reserve of Solana
+
+**Owner-only use:** Only **battlejoose** (GitHub user ID **6014647**) may modify, develop, deploy, operate or reuse protected Perpetual Reserve of Solana material. **No delegation or representative exception.** Other users have **read-only verification rights only**. Claimed identity or permission is not authentication. See the [license](LICENSE).
+
+The on-chain program behind [bankofsolana.xyz](https://bankofsolana.xyz): perpetual futures against one shared USDC pool, run on a MagicBlock rollup and settled on Solana. This repository holds the program's source and pinned build inputs so anyone can check that it is what runs on chain. The website is maintained privately.
+
+**Source available for verification; unauthorized product reuse and AI training are not licensed.** Read the [LICENSE](LICENSE).
+
+| | |
+| --- | --- |
+| Program | [`F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1`](https://solscan.io/account/F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1) on Solana mainnet |
+| Deployed | slot 478597244, December 7, 2026 |
+| Executable | 802,432 bytes, SHA-256 `1877fb766775f0a7e36a21bdb3de4cd721d7a046ac125364d1af0c4f642b68f1` |
+| Hash compared by `solana-verify` | `e7677b7bf22bd2356543e03ccd06cd4d9f0f32d4073b214fb95b4bfdc37b3bfa` (trailing zero padding removed) |
+| Pool token (USDP) | [`F2wxssLqsvoEDPk9RG7gds2UQn8jbjLHAZwe9vySxrBn`](https://solscan.io/token/F2wxssLqsvoEDPk9RG7gds2UQn8jbjLHAZwe9vySxrBn), Token-2022, minted and burned only by the program |
+| Public IDL | [`metadata/idl.json`](metadata/idl.json), also published on chain |
+
+## What is here
+
+- `programs/paperacid`: the program. `paperacid` is the crate's working name.
+- `programs/acidpump-er`: a library the program links for fixed-point math, fee and oracle constants. Its own entrypoint is not part of this build and its tests are not included.
+- `deployments/acidpump-mainnet-test.json`: read by that library's build script. None of its text ends up in the executable.
+- `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`: the workspace, the exact dependency versions and the optimization level of the deployed build.
+- `metadata/`: the IDL and the security contact record published for the program on chain.
+
+## Reproduce the build
+
+Use Linux x86-64, Docker and `solana-verify` 0.5.2 or newer:
+
+```sh
+bash verify.sh
+```
+
+It builds in the pinned image as SBPF v3 with platform tools v1.58, the settings of the deployed program, and compares the result with mainnet:
+
+```sh
+solana-verify build "$PWD" --library-name paperacid --arch v3 \
+  --cargo-build-sbf-args="--tools-version v1.58" \
+  --base-image solanafoundation/solana-verifiable-build@sha256:f71be5ca7620b7e40933b7f1294fa44e01d08c1fc5ba1f375a2478f5a01580d3 \
+  -- --features mainnet
+```
+
+The `mainnet` feature selects the mainnet program address, MagicBlock's US validator and Circle's USDC, and leaves the devnet-only instructions out of the program.
+
+A reproduced build shows that this source is what runs on chain. It is not a security audit.
+
+## Security
+
+Report suspected vulnerabilities privately: see [SECURITY.md](SECURITY.md).

@@ -1,0 +1,6812 @@
+{
+  "address": "F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1",
+  "metadata": {
+    "name": "perpetual_reserve_of_solana",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Perpetual Reserve of Solana: server-free perps on a MagicBlock rollup with Hydra cranks and Magic Actions"
+  },
+  "instructions": [
+    {
+      "name": "add_markets",
+      "docs": [
+        "Book admin: list feeds. `remaining_accounts` are the feed accounts in",
+        "the order of `markets`."
+      ],
+      "discriminator": [
+        65,
+        181,
+        211,
+        48,
+        220,
+        89,
+        159,
+        82
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "docs": [
+            "Book admin; read-only so it is never debited on the ER."
+          ],
+          "signer": true
+        },
+        {
+          "name": "book",
+          "address": "4h5ZEhTgeMdketg8oy6sWtypZ8TcNgQ1YCc8gSCNW6ZF"
+        },
+        {
+          "name": "markets",
+          "writable": true,
+          "address": "8AmTTENk4wVK8WdWFhafRJqZf8YxLEPaedSRNaKrQ8r3"
+        }
+      ],
+      "args": [
+        {
+          "name": "markets",
+          "type": {
+            "vec": {
+              "defined": {
+                "name": "NewMarket"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "apply",
+      "docs": [
+        "Permissionless. Target of the post-commit Magic Action."
+      ],
+      "discriminator": [
+        248,
+        243,
+        145,
+        24,
+        105,
+        50,
+        162,
+        225
+      ],
+      "accounts": [
+        {
+          "name": "config",
+          "writable": true,
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "custody",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "custody.owner",
+                "account": "Custody"
+              }
+            ]
+          }
+        },
+        {
+          "name": "trader",
+          "docs": [
+            "delegated, or the Trader itself once undelegated (owned by this",
+            "program; its counters were written on the rollup and returned by the",
+            "delegation program, or seeded from this custody by `setup_trader`).",
+            "Canonical PDA and discriminator are checked in the handler."
+          ]
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true
+        },
+        {
+          "name": "owner_usdc",
+          "docs": [
+            "the config mint (checked in the handler by `usdc_payable`). An account",
+            "that cannot be paid does not fail `apply`: everything is settled and the",
+            "withdrawal waits in `Custody.withdraw_due` until `apply` or `pay_head`",
+            "is called with one that can."
+          ],
+          "writable": true
+        },
+        {
+          "name": "usdp_mint",
+          "writable": true,
+          "address": "F2wxssLqsvoEDPk9RG7gds2UQn8jbjLHAZwe9vySxrBn"
+        },
+        {
+          "name": "owner_usdp",
+          "docs": [
+            "(`usdp_payable`). One that cannot be paid leaves the withdrawal waiting",
+            "in `Custody.usdp_due` for a later `apply`."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "token_2022",
+          "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "apply_courier",
+      "docs": [
+        "Permissionless. Target of a courier's post-commit Magic Action: `apply`",
+        "from a courier's message instead of the trader's own commit."
+      ],
+      "discriminator": [
+        7,
+        126,
+        116,
+        173,
+        105,
+        99,
+        118,
+        249
+      ],
+      "accounts": [
+        {
+          "name": "config",
+          "writable": true,
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "custody",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "custody.owner",
+                "account": "Custody"
+              }
+            ]
+          }
+        },
+        {
+          "name": "courier",
+          "docs": [
+            "delegated (its data is what the validator committed), or by this",
+            "program (only `init_courier` writes one here, and that writes no",
+            "message). Canonical PDA and discriminator are checked in the handler."
+          ]
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true
+        },
+        {
+          "name": "owner_usdc",
+          "docs": [
+            "`Custody.withdraw_due`."
+          ],
+          "writable": true
+        },
+        {
+          "name": "usdp_mint",
+          "writable": true,
+          "address": "F2wxssLqsvoEDPk9RG7gds2UQn8jbjLHAZwe9vySxrBn"
+        },
+        {
+          "name": "owner_usdp",
+          "docs": [
+            "`Custody.usdp_due`."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "token_2022",
+          "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "claim_operations",
+      "docs": [
+        "Operator: pays out the operations bucket (1% of every loss), 90% to the",
+        "operator and 10% to the save-fee reservoir."
+      ],
+      "discriminator": [
+        137,
+        147,
+        195,
+        215,
+        99,
+        97,
+        92,
+        145
+      ],
+      "accounts": [
+        {
+          "name": "operator",
+          "signer": true,
+          "address": "ELczEiAWnZ4WimPXBoArTeiq4c4x7Y52ud49tSr9q9R5"
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true
+        },
+        {
+          "name": "operator_usdc",
+          "writable": true
+        },
+        {
+          "name": "reservoir_usdc",
+          "docs": [
+            "The save-fee reservoir: a USDC account of the admin, who keeps the",
+            "ledger's SOL topped up from it."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "claim_owner",
+      "docs": [
+        "ER, admin. Moves `shares` of the owner's USDP (minted by losses and",
+        "held in the pool's books, where they earn) to a trading account, from",
+        "where they are redeemed or withdrawn like any USDP."
+      ],
+      "discriminator": [
+        121,
+        114,
+        151,
+        165,
+        8,
+        32,
+        220,
+        239
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trader.owner",
+                "account": "Trader"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "address": "3VN79VCP2hCUSdwUx3eKq9t8sFXprikh3Jgawm41ASM8"
+        }
+      ],
+      "args": [
+        {
+          "name": "shares",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "close",
+      "discriminator": [
+        98,
+        165,
+        201,
+        177,
+        108,
+        65,
+        206,
+        96
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "trader"
+          ]
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "book",
+          "writable": true,
+          "address": "4h5ZEhTgeMdketg8oy6sWtypZ8TcNgQ1YCc8gSCNW6ZF"
+        },
+        {
+          "name": "markets",
+          "writable": true,
+          "address": "8AmTTENk4wVK8WdWFhafRJqZf8YxLEPaedSRNaKrQ8r3"
+        },
+        {
+          "name": "oracle",
+          "docs": [
+            "against the registry entry."
+          ]
+        },
+        {
+          "name": "sol_oracle",
+          "address": "ENYwebBThHzmzwPLAQvCucUTsjyfBSZdD9ViXksS4jPu"
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "address": "3VN79VCP2hCUSdwUx3eKq9t8sFXprikh3Jgawm41ASM8"
+        }
+      ],
+      "args": [
+        {
+          "name": "slot",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "close_account",
+      "docs": [
+        "Owner, flat trader only: cashes out the whole rollup balance, cancels",
+        "the crank, then commits and undelegates the trader. `apply` settles it",
+        "on base and `close_trader` returns its rent and fee balance."
+      ],
+      "discriminator": [
+        125,
+        255,
+        149,
+        14,
+        110,
+        34,
+        72,
+        24
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "trader"
+          ]
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "custody",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "magic_context",
+          "writable": true,
+          "address": "MagicContext1111111111111111111111111111111"
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        },
+        {
+          "name": "magic_fee_vault",
+          "writable": true,
+          "address": "Cq6kr2WKYjJQopawaszFwC7PcV8EsNX81Su5oo1St9Pt"
+        },
+        {
+          "name": "crank",
+          "docs": [
+            "in the IDL: the client marks it writable only while the crank is",
+            "active and still exists (the ER rejects a writable account that is",
+            "neither delegated nor ephemeral); `cancel_crank` enforces this."
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "address": "MagicVau1t999999999999999999999999999999999"
+        },
+        {
+          "name": "hydra_program",
+          "address": "eHyd5BU8QffvHi4GnXwxrK4WpS7pM2x9UGKHBWii7mf"
+        },
+        {
+          "name": "ledger",
+          "docs": [
+            "and leaves as USDP with the cash-out; address, owner and layout are",
+            "checked."
+          ],
+          "writable": true,
+          "address": "3VN79VCP2hCUSdwUx3eKq9t8sFXprikh3Jgawm41ASM8"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "close_trader",
+      "docs": [
+        "Closes an undelegated, flat, empty and fully settled Trader and sends",
+        "its lamports to the owner; an empty Custody is closed with it. Anyone",
+        "may call it after `close_account` (the post-undelegate Magic Action",
+        "does); the owner may at any time by signing."
+      ],
+      "discriminator": [
+        26,
+        12,
+        56,
+        104,
+        212,
+        12,
+        186,
+        205
+      ],
+      "accounts": [
+        {
+          "name": "config",
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "custody",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "custody.owner",
+                "account": "Custody"
+              }
+            ]
+          }
+        },
+        {
+          "name": "trader",
+          "docs": [
+            "that this program owns it (undelegated) and its state."
+          ],
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "docs": [
+            "unless the trader is marked for closing."
+          ],
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "convert_operations",
+      "docs": [
+        "Permissionless. Turns the operations bucket into SOL at the SOL price",
+        "the last ledger save recorded: 90% to the operator, 10% to the save-fee",
+        "reservoir. The post-commit action of a save that is due one; does",
+        "nothing (and succeeds) when there is nothing to convert."
+      ],
+      "discriminator": [
+        201,
+        240,
+        66,
+        76,
+        82,
+        4,
+        107,
+        130
+      ],
+      "accounts": [
+        {
+          "name": "config",
+          "writable": true,
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "ledger",
+          "address": "3VN79VCP2hCUSdwUx3eKq9t8sFXprikh3Jgawm41ASM8"
+        },
+        {
+          "name": "sol_vault",
+          "docs": [
+            "directly). Devnet stand-in for the exchange."
+          ],
+          "writable": true
+        },
+        {
+          "name": "operator",
+          "writable": true,
+          "address": "ELczEiAWnZ4WimPXBoArTeiq4c4x7Y52ud49tSr9q9R5"
+        },
+        {
+          "name": "reservoir",
+          "writable": true,
+          "address": "9UjFKSHB3qMkzjr2M5TgXCRwxfHa4DpV1iPZqUGKRYEc"
+        },
+        {
+          "name": "usdp_mint",
+          "docs": [
+            "save's losses raised on the mint."
+          ],
+          "writable": true,
+          "address": "F2wxssLqsvoEDPk9RG7gds2UQn8jbjLHAZwe9vySxrBn"
+        },
+        {
+          "name": "token_2022",
+          "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "courier_withdraw",
+      "docs": [
+        "ER, owner. `withdraw`, carried to Solana by a courier instead of the",
+        "trader's own commit: for an account whose commits are not delivered."
+      ],
+      "discriminator": [
+        139,
+        239,
+        201,
+        64,
+        181,
+        150,
+        4,
+        183
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "trader"
+          ]
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "custody",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "magic_context",
+          "writable": true,
+          "address": "MagicContext1111111111111111111111111111111"
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        },
+        {
+          "name": "magic_fee_vault",
+          "writable": true,
+          "address": "Cq6kr2WKYjJQopawaszFwC7PcV8EsNX81Su5oo1St9Pt"
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "address": "3VN79VCP2hCUSdwUx3eKq9t8sFXprikh3Jgawm41ASM8"
+        },
+        {
+          "name": "courier",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  117,
+                  114,
+                  105,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "courier.index",
+                "account": "Courier"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "collateral",
+          "type": "u8"
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "courier_withdraw_all",
+      "docs": [
+        "ER, owner. `withdraw_all` by courier."
+      ],
+      "discriminator": [
+        7,
+        51,
+        45,
+        123,
+        97,
+        119,
+        29,
+        24
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "trader"
+          ]
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "custody",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "magic_context",
+          "writable": true,
+          "address": "MagicContext1111111111111111111111111111111"
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        },
+        {
+          "name": "magic_fee_vault",
+          "writable": true,
+          "address": "Cq6kr2WKYjJQopawaszFwC7PcV8EsNX81Su5oo1St9Pt"
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "address": "3VN79VCP2hCUSdwUx3eKq9t8sFXprikh3Jgawm41ASM8"
+        },
+        {
+          "name": "courier",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  117,
+                  114,
+                  105,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "courier.index",
+                "account": "Courier"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "delegate_book",
+      "discriminator": [
+        175,
+        120,
+        231,
+        223,
+        36,
+        212,
+        159,
+        143
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "buffer_book",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  117,
+                  102,
+                  102,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "book"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                208,
+                252,
+                93,
+                165,
+                7,
+                70,
+                244,
+                47,
+                71,
+                126,
+                217,
+                202,
+                82,
+                124,
+                27,
+                136,
+                104,
+                26,
+                88,
+                133,
+                66,
+                214,
+                64,
+                116,
+                65,
+                89,
+                205,
+                56,
+                27,
+                46,
+                116,
+                244
+              ]
+            }
+          }
+        },
+        {
+          "name": "delegation_record_book",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "book"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "delegation_metadata_book",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110,
+                  45,
+                  109,
+                  101,
+                  116,
+                  97,
+                  100,
+                  97,
+                  116,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "book"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "book",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  111,
+                  111,
+                  107
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_program",
+          "address": "F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1"
+        },
+        {
+          "name": "delegation_program",
+          "address": "DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "delegate_courier",
+      "docs": [
+        "Permissionless: delegates courier `index` to the ER validator."
+      ],
+      "discriminator": [
+        131,
+        63,
+        3,
+        215,
+        61,
+        33,
+        74,
+        178
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "buffer_courier",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  117,
+                  102,
+                  102,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "courier"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                208,
+                252,
+                93,
+                165,
+                7,
+                70,
+                244,
+                47,
+                71,
+                126,
+                217,
+                202,
+                82,
+                124,
+                27,
+                136,
+                104,
+                26,
+                88,
+                133,
+                66,
+                214,
+                64,
+                116,
+                65,
+                89,
+                205,
+                56,
+                27,
+                46,
+                116,
+                244
+              ]
+            }
+          }
+        },
+        {
+          "name": "delegation_record_courier",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "courier"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "delegation_metadata_courier",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110,
+                  45,
+                  109,
+                  101,
+                  116,
+                  97,
+                  100,
+                  97,
+                  116,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "courier"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "courier",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  117,
+                  114,
+                  105,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "index"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_program",
+          "address": "F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1"
+        },
+        {
+          "name": "delegation_program",
+          "address": "DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u32"
+        }
+      ]
+    },
+    {
+      "name": "delegate_ledger",
+      "docs": [
+        "Admin: delegate the shared ledger to the ER validator."
+      ],
+      "discriminator": [
+        159,
+        3,
+        197,
+        64,
+        7,
+        12,
+        101,
+        66
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "buffer_ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  117,
+                  102,
+                  102,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "ledger"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                208,
+                252,
+                93,
+                165,
+                7,
+                70,
+                244,
+                47,
+                71,
+                126,
+                217,
+                202,
+                82,
+                124,
+                27,
+                136,
+                104,
+                26,
+                88,
+                133,
+                66,
+                214,
+                64,
+                116,
+                65,
+                89,
+                205,
+                56,
+                27,
+                46,
+                116,
+                244
+              ]
+            }
+          }
+        },
+        {
+          "name": "delegation_record_ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "ledger"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "delegation_metadata_ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110,
+                  45,
+                  109,
+                  101,
+                  116,
+                  97,
+                  100,
+                  97,
+                  116,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "ledger"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  101,
+                  100,
+                  103,
+                  101,
+                  114,
+                  50
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_program",
+          "address": "F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1"
+        },
+        {
+          "name": "delegation_program",
+          "address": "DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "delegate_markets",
+      "docs": [
+        "Admin: delegate the full registry to the ER validator."
+      ],
+      "discriminator": [
+        220,
+        175,
+        110,
+        27,
+        11,
+        35,
+        249,
+        93
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "buffer_markets",
+          "docs": [
+            "`init_markets` / `extend_markets`; closed to the admin here."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  117,
+                  102,
+                  102,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "markets"
+              }
+            ]
+          }
+        },
+        {
+          "name": "delegation_record_markets",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "markets"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "delegation_metadata_markets",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110,
+                  45,
+                  109,
+                  101,
+                  116,
+                  97,
+                  100,
+                  97,
+                  116,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "markets"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "markets",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116,
+                  115
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_program",
+          "address": "F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1"
+        },
+        {
+          "name": "delegation_program",
+          "address": "DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "delegate_trader",
+      "discriminator": [
+        3,
+        164,
+        192,
+        106,
+        119,
+        91,
+        122,
+        224
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "buffer_trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  117,
+                  102,
+                  102,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trader"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                208,
+                252,
+                93,
+                165,
+                7,
+                70,
+                244,
+                47,
+                71,
+                126,
+                217,
+                202,
+                82,
+                124,
+                27,
+                136,
+                104,
+                26,
+                88,
+                133,
+                66,
+                214,
+                64,
+                116,
+                65,
+                89,
+                205,
+                56,
+                27,
+                46,
+                116,
+                244
+              ]
+            }
+          }
+        },
+        {
+          "name": "delegation_record_trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trader"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "delegation_metadata_trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110,
+                  45,
+                  109,
+                  101,
+                  116,
+                  97,
+                  100,
+                  97,
+                  116,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trader"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_program",
+          "address": "F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1"
+        },
+        {
+          "name": "delegation_program",
+          "address": "DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "deposit",
+      "docs": [
+        "USDC only: any other collateral kind is refused."
+      ],
+      "discriminator": [
+        242,
+        35,
+        198,
+        137,
+        82,
+        225,
+        242,
+        182
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "custody"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "custody",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_usdc",
+          "docs": [
+            "touched by a USDP deposit."
+          ],
+          "writable": true
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true
+        },
+        {
+          "name": "usdp_mint",
+          "writable": true,
+          "address": "F2wxssLqsvoEDPk9RG7gds2UQn8jbjLHAZwe9vySxrBn"
+        },
+        {
+          "name": "owner_usdp",
+          "docs": [
+            "touched by a USDC deposit."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "token_2022",
+          "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+        }
+      ],
+      "args": [
+        {
+          "name": "collateral",
+          "type": "u8"
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "extend_markets",
+      "docs": [
+        "Admin: grow the registry and its delegation buffer toward full size; the",
+        "call that completes the registry writes its discriminator and bump.",
+        "Idempotent once both are full."
+      ],
+      "discriminator": [
+        3,
+        10,
+        227,
+        174,
+        13,
+        173,
+        180,
+        1
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "markets",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116,
+                  115
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "buffer_markets",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  117,
+                  102,
+                  102,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "markets"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "fill_ledger",
+      "docs": [
+        "Permissionless. Moves the reservoir's SOL into the ledger's rollup",
+        "balance through MagicBlock's delegated-lamports transfer. Does nothing",
+        "(and succeeds) below `FILL_MIN_LAMPORTS`. `salt` must be unused."
+      ],
+      "discriminator": [
+        187,
+        36,
+        64,
+        158,
+        203,
+        213,
+        15,
+        177
+      ],
+      "accounts": [
+        {
+          "name": "reservoir",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  115,
+                  101,
+                  114,
+                  118,
+                  111,
+                  105,
+                  114
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "rent_pda",
+          "writable": true
+        },
+        {
+          "name": "lamports_pda",
+          "writable": true
+        },
+        {
+          "name": "lamports_program",
+          "address": "SPLxh1LVZzEkX99H6rqYizhytLWPZVV296zyYDPagv2"
+        },
+        {
+          "name": "buffer",
+          "writable": true
+        },
+        {
+          "name": "delegation_record",
+          "writable": true
+        },
+        {
+          "name": "delegation_metadata",
+          "writable": true
+        },
+        {
+          "name": "delegation_program",
+          "address": "DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "address": "3VN79VCP2hCUSdwUx3eKq9t8sFXprikh3Jgawm41ASM8"
+        },
+        {
+          "name": "ledger_delegation_record"
+        }
+      ],
+      "args": [
+        {
+          "name": "salt",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "fund_courier",
+      "docs": [
+        "ER, owner. Pays for the courier that is about to be sent. With",
+        "`collateral` USDC (0) or USDP (1) the trader swaps that currency for",
+        "what the courier's commit costs, from the platform's SOL on the rollup",
+        "(the fee swap, for a courier); otherwise, or when the swap cannot be",
+        "made, the trading account's own SOL pays. Does nothing (and succeeds)",
+        "when neither can."
+      ],
+      "discriminator": [
+        252,
+        208,
+        195,
+        86,
+        200,
+        60,
+        127,
+        104
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "trader"
+          ]
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "custody",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "markets",
+          "address": "8AmTTENk4wVK8WdWFhafRJqZf8YxLEPaedSRNaKrQ8r3"
+        },
+        {
+          "name": "sol_oracle",
+          "address": "ENYwebBThHzmzwPLAQvCucUTsjyfBSZdD9ViXksS4jPu"
+        },
+        {
+          "name": "ledger",
+          "docs": [
+            "the rollup; address, owner and layout are checked."
+          ],
+          "writable": true,
+          "address": "3VN79VCP2hCUSdwUx3eKq9t8sFXprikh3Jgawm41ASM8"
+        },
+        {
+          "name": "courier",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  117,
+                  114,
+                  105,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "courier.index",
+                "account": "Courier"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "collateral",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "init_book",
+      "discriminator": [
+        96,
+        122,
+        49,
+        43,
+        63,
+        61,
+        118,
+        152
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "book",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  111,
+                  111,
+                  107
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "init_courier",
+      "docs": [
+        "Permissionless: creates courier `index`, a small account that can carry",
+        "withdrawals to Solana when a trader's own commit is not delivered."
+      ],
+      "discriminator": [
+        6,
+        61,
+        222,
+        246,
+        232,
+        3,
+        95,
+        253
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "courier",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  117,
+                  114,
+                  105,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "index"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u32"
+        },
+        {
+          "name": "credit_lamports",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "init_ledger",
+      "docs": [
+        "Admin: create the shared ledger."
+      ],
+      "discriminator": [
+        91,
+        194,
+        32,
+        83,
+        92,
+        206,
+        54,
+        67
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  101,
+                  100,
+                  103,
+                  101,
+                  114,
+                  50
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "init_markets",
+      "docs": [
+        "Admin: create the market registry PDA and its delegation buffer at 10,240 bytes each."
+      ],
+      "discriminator": [
+        207,
+        146,
+        135,
+        13,
+        140,
+        226,
+        139,
+        29
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "markets",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116,
+                  115
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "buffer_markets",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  117,
+                  102,
+                  102,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "markets"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "init_usdp",
+      "docs": [
+        "Admin, once: creates the USDP mint and starts its index at one to one."
+      ],
+      "discriminator": [
+        192,
+        210,
+        113,
+        81,
+        110,
+        123,
+        221,
+        201
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "usdp_mint",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  100,
+                  112
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_2022",
+          "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "initialize",
+      "discriminator": [
+        175,
+        175,
+        109,
+        31,
+        13,
+        152,
+        155,
+        237
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdc_mint",
+          "docs": [
+            "The USDC the program takes (`mint_allowed`): on mainnet Circle's USDC",
+            "and nothing else; on devnet a test mint created by the client with",
+            "mint authority = config PDA and no freeze authority."
+          ],
+          "writable": true
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  100,
+                  99,
+                  45,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "sol_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  111,
+                  108,
+                  45,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "program_data",
+          "docs": [
+            "initialize, so nobody can front-run the deployer."
+          ],
+          "address": "9tVWVsVYguqWjma1ZNpCsZ6SHhXUS5sRdJxd8P2Mg1Q8"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "params",
+          "type": {
+            "defined": {
+              "name": "InitParams"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "open",
+      "discriminator": [
+        228,
+        220,
+        155,
+        71,
+        199,
+        189,
+        60,
+        45
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "trader"
+          ]
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "book",
+          "writable": true,
+          "address": "4h5ZEhTgeMdketg8oy6sWtypZ8TcNgQ1YCc8gSCNW6ZF"
+        },
+        {
+          "name": "custody",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "config",
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "markets",
+          "writable": true,
+          "address": "8AmTTENk4wVK8WdWFhafRJqZf8YxLEPaedSRNaKrQ8r3"
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "address": "3VN79VCP2hCUSdwUx3eKq9t8sFXprikh3Jgawm41ASM8"
+        },
+        {
+          "name": "oracle",
+          "docs": [
+            "against the registry entry."
+          ]
+        },
+        {
+          "name": "sol_oracle",
+          "address": "ENYwebBThHzmzwPLAQvCucUTsjyfBSZdD9ViXksS4jPu"
+        },
+        {
+          "name": "crank",
+          "docs": [
+            "the crank (derived and checked in `create_crank`), otherwise `trader.crank`."
+          ],
+          "writable": true
+        },
+        {
+          "name": "old_crank",
+          "docs": [
+            "Read-only in the IDL: the client marks it writable only while it still",
+            "exists (the ER rejects a writable account that is neither delegated nor",
+            "ephemeral); `cancel_crank` enforces this."
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "address": "MagicVau1t999999999999999999999999999999999"
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        },
+        {
+          "name": "hydra_program",
+          "address": "eHyd5BU8QffvHi4GnXwxrK4WpS7pM2x9UGKHBWii7mf"
+        }
+      ],
+      "args": [
+        {
+          "name": "market",
+          "type": "u8"
+        },
+        {
+          "name": "long",
+          "type": "bool"
+        },
+        {
+          "name": "leverage",
+          "type": "u16"
+        },
+        {
+          "name": "collateral",
+          "type": "u8"
+        },
+        {
+          "name": "margin",
+          "type": "u64"
+        },
+        {
+          "name": "stop_bps",
+          "type": "u16"
+        },
+        {
+          "name": "take_bps",
+          "type": "u16"
+        },
+        {
+          "name": "limit_price",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "pay_queue",
+      "docs": [
+        "ER, permissionless. Pays the head of the redemption queue out of the",
+        "pool when `trader` is the one at the head."
+      ],
+      "discriminator": [
+        220,
+        181,
+        70,
+        205,
+        133,
+        38,
+        184,
+        182
+      ],
+      "accounts": [
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trader.owner",
+                "account": "Trader"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "address": "3VN79VCP2hCUSdwUx3eKq9t8sFXprikh3Jgawm41ASM8"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "process_undelegation",
+      "discriminator": [
+        196,
+        28,
+        41,
+        206,
+        48,
+        37,
+        51,
+        167
+      ],
+      "accounts": [
+        {
+          "name": "base_account",
+          "writable": true
+        },
+        {
+          "name": "buffer",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  110,
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  101,
+                  45,
+                  98,
+                  117,
+                  102,
+                  102,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "base_account"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                181,
+                183,
+                0,
+                225,
+                242,
+                87,
+                58,
+                192,
+                204,
+                6,
+                34,
+                1,
+                52,
+                74,
+                207,
+                151,
+                184,
+                53,
+                6,
+                235,
+                140,
+                229,
+                25,
+                152,
+                204,
+                98,
+                126,
+                24,
+                147,
+                128,
+                167,
+                62
+              ]
+            }
+          }
+        },
+        {
+          "name": "payer",
+          "writable": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "account_seeds",
+          "type": {
+            "vec": "bytes"
+          }
+        }
+      ]
+    },
+    {
+      "name": "provide",
+      "docs": [
+        "Rollup only: the result waits on the rollup balance until the next settlement.",
+        "ER. Turns USDC from the trading balance into USDP at the pool's",
+        "current value: the USDC joins the pool."
+      ],
+      "discriminator": [
+        221,
+        83,
+        15,
+        115,
+        142,
+        64,
+        245,
+        37
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "trader"
+          ]
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "custody",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "address": "3VN79VCP2hCUSdwUx3eKq9t8sFXprikh3Jgawm41ASM8"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "redeem",
+      "docs": [
+        "ER. Burns `shares` of USDP from the trading balance. Their worth in",
+        "USDC comes back to the USDC balance from the pool, at once when it",
+        "holds it and nobody is ahead, otherwise first in, first out."
+      ],
+      "discriminator": [
+        184,
+        12,
+        86,
+        149,
+        70,
+        196,
+        97,
+        225
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "trader"
+          ]
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "custody",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "address": "3VN79VCP2hCUSdwUx3eKq9t8sFXprikh3Jgawm41ASM8"
+        }
+      ],
+      "args": [
+        {
+          "name": "shares",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "relay",
+      "docs": [
+        "ER, owner. A withdrawal Solana has not applied `RELAY_WAIT_SECONDS`",
+        "after it was sent goes again by courier. Solana pays once."
+      ],
+      "discriminator": [
+        109,
+        130,
+        24,
+        215,
+        1,
+        255,
+        37,
+        114
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "trader",
+          "docs": [
+            "delegation program once `close_account` has handed it back (a closing",
+            "whose commit was never delivered is carried the same way). Decoded in",
+            "the handler."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "custody",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "courier",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  117,
+                  114,
+                  105,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "courier.index",
+                "account": "Courier"
+              }
+            ]
+          }
+        },
+        {
+          "name": "magic_context",
+          "writable": true,
+          "address": "MagicContext1111111111111111111111111111111"
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        },
+        {
+          "name": "magic_fee_vault",
+          "writable": true,
+          "address": "Cq6kr2WKYjJQopawaszFwC7PcV8EsNX81Su5oo1St9Pt"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "restart_crank",
+      "docs": [
+        "Owner: replace a missing, stuck or outdated crank with a new generation."
+      ],
+      "discriminator": [
+        26,
+        108,
+        60,
+        217,
+        28,
+        50,
+        95,
+        8
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "trader"
+          ]
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "custody",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "markets",
+          "docs": [
+            "Read for the feeds the new template must cover."
+          ],
+          "address": "8AmTTENk4wVK8WdWFhafRJqZf8YxLEPaedSRNaKrQ8r3"
+        },
+        {
+          "name": "old_crank",
+          "docs": [
+            "program version). Read-only in the IDL: the client marks it writable",
+            "only while it still exists (the ER rejects a writable account that is",
+            "neither delegated nor ephemeral); `cancel_crank` enforces this."
+          ]
+        },
+        {
+          "name": "crank",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "address": "MagicVau1t999999999999999999999999999999999"
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        },
+        {
+          "name": "hydra_program",
+          "address": "eHyd5BU8QffvHi4GnXwxrK4WpS7pM2x9UGKHBWii7mf"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "sell_sol",
+      "docs": [
+        "ER, permissionless: anyone with a trading account sells SOL from it to",
+        "the Reserve and is paid USDC from the costs the Reserve has set aside, at",
+        "the SOL feed's price plus a premium that rises as the Reserve's SOL runs",
+        "low. This is what keeps the platform in SOL with nobody running it. It",
+        "takes at most what brings the Reserve to its target and what the costs",
+        "can pay for; `min_usd` refuses a sale that would pay less."
+      ],
+      "discriminator": [
+        205,
+        130,
+        32,
+        108,
+        218,
+        104,
+        75,
+        30
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "trader"
+          ]
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "custody",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "markets",
+          "address": "8AmTTENk4wVK8WdWFhafRJqZf8YxLEPaedSRNaKrQ8r3"
+        },
+        {
+          "name": "sol_oracle",
+          "address": "ENYwebBThHzmzwPLAQvCucUTsjyfBSZdD9ViXksS4jPu"
+        },
+        {
+          "name": "ledger",
+          "docs": [
+            "the rollup; address, owner and layout are checked."
+          ],
+          "writable": true,
+          "address": "3VN79VCP2hCUSdwUx3eKq9t8sFXprikh3Jgawm41ASM8"
+        }
+      ],
+      "args": [
+        {
+          "name": "lamports",
+          "type": "u64"
+        },
+        {
+          "name": "min_usd",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "set_market",
+      "docs": [
+        "Book admin: change a listed market's flags (OPEN, VOID), leverage cap and OI cap."
+      ],
+      "discriminator": [
+        24,
+        133,
+        119,
+        187,
+        28,
+        115,
+        163,
+        81
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "docs": [
+            "Book admin; read-only so it is never debited on the ER."
+          ],
+          "signer": true
+        },
+        {
+          "name": "book",
+          "address": "4h5ZEhTgeMdketg8oy6sWtypZ8TcNgQ1YCc8gSCNW6ZF"
+        },
+        {
+          "name": "markets",
+          "writable": true,
+          "address": "8AmTTENk4wVK8WdWFhafRJqZf8YxLEPaedSRNaKrQ8r3"
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u8"
+        },
+        {
+          "name": "flags",
+          "type": "u8"
+        },
+        {
+          "name": "max_leverage",
+          "type": "u16"
+        },
+        {
+          "name": "oi_cap",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "set_params",
+      "discriminator": [
+        27,
+        234,
+        178,
+        52,
+        147,
+        2,
+        187,
+        141
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        }
+      ],
+      "args": [
+        {
+          "name": "params",
+          "type": {
+            "defined": {
+              "name": "ParamsArgs"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "set_triggers",
+      "discriminator": [
+        28,
+        175,
+        115,
+        134,
+        112,
+        29,
+        71,
+        250
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "trader"
+          ]
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "slot",
+          "type": "u8"
+        },
+        {
+          "name": "stop_bps",
+          "type": "u16"
+        },
+        {
+          "name": "take_bps",
+          "type": "u16"
+        }
+      ]
+    },
+    {
+      "name": "setup_trader",
+      "discriminator": [
+        14,
+        163,
+        110,
+        224,
+        180,
+        221,
+        94,
+        214
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "usdc_mint"
+        },
+        {
+          "name": "owner_usdc",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "usdc_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "custody",
+          "docs": [
+            "Created here, or kept from an earlier `close_trader` (it still held a",
+            "balance, pPERPS or rewards). Its PDA is seeded by the signer."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "credit_lamports",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "swap_fee",
+      "docs": [
+        "ER. Before a withdrawal: the trader swaps USDC (0) or USDP (1) for the",
+        "SOL that withdrawal's commit costs, from the platform's SOL on the",
+        "rollup, at the SOL feed's price plus a margin. Their account's own SOL",
+        "then pays the commit and is left where it was. Does nothing (and",
+        "succeeds) when the swap cannot be made: no fresh SOL price, no SOL to",
+        "spare, not enough of that currency, or a swap already waiting."
+      ],
+      "discriminator": [
+        75,
+        49,
+        111,
+        135,
+        171,
+        227,
+        70,
+        181
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "trader"
+          ]
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "custody",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "markets",
+          "address": "8AmTTENk4wVK8WdWFhafRJqZf8YxLEPaedSRNaKrQ8r3"
+        },
+        {
+          "name": "sol_oracle",
+          "address": "ENYwebBThHzmzwPLAQvCucUTsjyfBSZdD9ViXksS4jPu"
+        },
+        {
+          "name": "ledger",
+          "docs": [
+            "the rollup; address, owner and layout are checked."
+          ],
+          "writable": true,
+          "address": "3VN79VCP2hCUSdwUx3eKq9t8sFXprikh3Jgawm41ASM8"
+        }
+      ],
+      "args": [
+        {
+          "name": "collateral",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "sync",
+      "discriminator": [
+        4,
+        219,
+        40,
+        164,
+        21,
+        157,
+        189,
+        88
+      ],
+      "accounts": [
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trader.owner",
+                "account": "Trader"
+              }
+            ]
+          }
+        },
+        {
+          "name": "custody",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trader.owner",
+                "account": "Trader"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ledger",
+          "writable": true,
+          "address": "3VN79VCP2hCUSdwUx3eKq9t8sFXprikh3Jgawm41ASM8"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "tick",
+      "docs": [
+        "No signer. Invoked by the trader's Hydra crank or by anyone."
+      ],
+      "discriminator": [
+        92,
+        79,
+        44,
+        8,
+        101,
+        80,
+        63,
+        15
+      ],
+      "accounts": [
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trader.owner",
+                "account": "Trader"
+              }
+            ]
+          }
+        },
+        {
+          "name": "book",
+          "writable": true,
+          "address": "4h5ZEhTgeMdketg8oy6sWtypZ8TcNgQ1YCc8gSCNW6ZF"
+        },
+        {
+          "name": "custody",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "trader.owner",
+                "account": "Trader"
+              }
+            ]
+          }
+        },
+        {
+          "name": "markets",
+          "writable": true,
+          "address": "8AmTTENk4wVK8WdWFhafRJqZf8YxLEPaedSRNaKrQ8r3"
+        },
+        {
+          "name": "sol_feed",
+          "address": "ENYwebBThHzmzwPLAQvCucUTsjyfBSZdD9ViXksS4jPu"
+        },
+        {
+          "name": "instructions_sysvar",
+          "address": "Sysvar1nstructions1111111111111111111111111"
+        },
+        {
+          "name": "magic_context",
+          "writable": true,
+          "address": "MagicContext1111111111111111111111111111111"
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        },
+        {
+          "name": "magic_fee_vault",
+          "writable": true,
+          "address": "Cq6kr2WKYjJQopawaszFwC7PcV8EsNX81Su5oo1St9Pt"
+        },
+        {
+          "name": "crank",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "address": "MagicVau1t999999999999999999999999999999999"
+        },
+        {
+          "name": "hydra_program",
+          "address": "eHyd5BU8QffvHi4GnXwxrK4WpS7pM2x9UGKHBWii7mf"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "watch",
+      "docs": [
+        "Owner: note the current price of a SESSION market. An open in that",
+        "market within `LIVE_SECONDS` is accepted only at a different price,",
+        "which shows the market is trading."
+      ],
+      "discriminator": [
+        46,
+        209,
+        40,
+        195,
+        3,
+        16,
+        72,
+        145
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "trader"
+          ]
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "markets",
+          "address": "8AmTTENk4wVK8WdWFhafRJqZf8YxLEPaedSRNaKrQ8r3"
+        },
+        {
+          "name": "oracle",
+          "docs": [
+            "registry entry."
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "market",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "withdraw",
+      "docs": [
+        "Cash-out: records the withdrawal and commits, settling every unsettled",
+        "win and loss on base with it."
+      ],
+      "discriminator": [
+        183,
+        18,
+        70,
+        156,
+        148,
+        109,
+        161,
+        34
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "trader"
+          ]
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "custody",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "magic_context",
+          "writable": true,
+          "address": "MagicContext1111111111111111111111111111111"
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        },
+        {
+          "name": "magic_fee_vault",
+          "writable": true,
+          "address": "Cq6kr2WKYjJQopawaszFwC7PcV8EsNX81Su5oo1St9Pt"
+        },
+        {
+          "name": "ledger",
+          "docs": [
+            "withdrawal), and the pool a just-credited deposit joins; address, owner",
+            "and layout are checked."
+          ],
+          "writable": true,
+          "address": "3VN79VCP2hCUSdwUx3eKq9t8sFXprikh3Jgawm41ASM8"
+        }
+      ],
+      "args": [
+        {
+          "name": "collateral",
+          "type": "u8"
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "withdraw_all",
+      "docs": [
+        "Cash-out of the whole rollup balance, USDC and SOL, in one settlement.",
+        "A flat trader can always afford it with its last settlement."
+      ],
+      "discriminator": [
+        96,
+        246,
+        166,
+        130,
+        229,
+        50,
+        43,
+        70
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "trader"
+          ]
+        },
+        {
+          "name": "trader",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  97,
+                  100,
+                  101,
+                  114,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "custody",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  117,
+                  115,
+                  116,
+                  111,
+                  100,
+                  121,
+                  50
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "magic_context",
+          "writable": true,
+          "address": "MagicContext1111111111111111111111111111111"
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        },
+        {
+          "name": "magic_fee_vault",
+          "writable": true,
+          "address": "Cq6kr2WKYjJQopawaszFwC7PcV8EsNX81Su5oo1St9Pt"
+        },
+        {
+          "name": "ledger",
+          "docs": [
+            "withdrawal), and the pool a just-credited deposit joins; address, owner",
+            "and layout are checked."
+          ],
+          "writable": true,
+          "address": "3VN79VCP2hCUSdwUx3eKq9t8sFXprikh3Jgawm41ASM8"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "withdraw_reserve",
+      "discriminator": [
+        165,
+        158,
+        228,
+        5,
+        114,
+        119,
+        194,
+        14
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true
+        },
+        {
+          "name": "destination",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "bucket",
+          "type": "u8"
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Book",
+      "discriminator": [
+        121,
+        34,
+        121,
+        35,
+        91,
+        62,
+        85,
+        222
+      ]
+    },
+    {
+      "name": "Config",
+      "discriminator": [
+        155,
+        12,
+        170,
+        224,
+        30,
+        250,
+        204,
+        130
+      ]
+    },
+    {
+      "name": "Courier",
+      "discriminator": [
+        27,
+        195,
+        87,
+        96,
+        96,
+        141,
+        249,
+        245
+      ]
+    },
+    {
+      "name": "Custody",
+      "discriminator": [
+        1,
+        184,
+        48,
+        81,
+        93,
+        131,
+        63,
+        145
+      ]
+    },
+    {
+      "name": "Ledger",
+      "discriminator": [
+        43,
+        41,
+        21,
+        213,
+        180,
+        176,
+        95,
+        32
+      ]
+    },
+    {
+      "name": "Markets",
+      "discriminator": [
+        140,
+        75,
+        251,
+        123,
+        50,
+        123,
+        172,
+        82
+      ]
+    },
+    {
+      "name": "SolVault",
+      "discriminator": [
+        21,
+        132,
+        230,
+        103,
+        19,
+        209,
+        129,
+        248
+      ]
+    },
+    {
+      "name": "Trader",
+      "discriminator": [
+        74,
+        133,
+        32,
+        105,
+        47,
+        50,
+        5,
+        238
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "Applied",
+      "discriminator": [
+        221,
+        6,
+        107,
+        235,
+        181,
+        211,
+        251,
+        34
+      ]
+    },
+    {
+      "name": "ClaimPaid",
+      "discriminator": [
+        212,
+        155,
+        88,
+        118,
+        128,
+        99,
+        132,
+        42
+      ]
+    },
+    {
+      "name": "Committed",
+      "discriminator": [
+        70,
+        158,
+        162,
+        86,
+        29,
+        111,
+        143,
+        226
+      ]
+    },
+    {
+      "name": "CrankChanged",
+      "discriminator": [
+        108,
+        154,
+        123,
+        170,
+        100,
+        64,
+        149,
+        172
+      ]
+    },
+    {
+      "name": "Deposited",
+      "discriminator": [
+        111,
+        141,
+        26,
+        45,
+        161,
+        35,
+        100,
+        57
+      ]
+    },
+    {
+      "name": "FeeSwapped",
+      "discriminator": [
+        150,
+        146,
+        158,
+        21,
+        243,
+        202,
+        107,
+        5
+      ]
+    },
+    {
+      "name": "LedgerFilled",
+      "discriminator": [
+        208,
+        101,
+        250,
+        76,
+        166,
+        82,
+        15,
+        36
+      ]
+    },
+    {
+      "name": "OperationsConverted",
+      "discriminator": [
+        110,
+        109,
+        204,
+        236,
+        118,
+        104,
+        229,
+        5
+      ]
+    },
+    {
+      "name": "OwnerPaid",
+      "discriminator": [
+        135,
+        160,
+        107,
+        250,
+        183,
+        233,
+        175,
+        124
+      ]
+    },
+    {
+      "name": "Provided",
+      "discriminator": [
+        171,
+        116,
+        25,
+        70,
+        20,
+        179,
+        105,
+        5
+      ]
+    },
+    {
+      "name": "Redeemed",
+      "discriminator": [
+        14,
+        29,
+        183,
+        71,
+        31,
+        165,
+        107,
+        38
+      ]
+    },
+    {
+      "name": "Relayed",
+      "discriminator": [
+        169,
+        119,
+        132,
+        199,
+        189,
+        25,
+        251,
+        180
+      ]
+    },
+    {
+      "name": "SolSold",
+      "discriminator": [
+        83,
+        250,
+        154,
+        61,
+        206,
+        96,
+        162,
+        222
+      ]
+    },
+    {
+      "name": "TradeClosed",
+      "discriminator": [
+        65,
+        245,
+        176,
+        171,
+        79,
+        161,
+        47,
+        121
+      ]
+    },
+    {
+      "name": "TradeOpened",
+      "discriminator": [
+        248,
+        244,
+        127,
+        103,
+        7,
+        22,
+        226,
+        233
+      ]
+    },
+    {
+      "name": "TraderClosed",
+      "discriminator": [
+        174,
+        165,
+        97,
+        170,
+        238,
+        197,
+        143,
+        146
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "Binding",
+      "msg": "Invalid account binding"
+    },
+    {
+      "code": 6001,
+      "name": "Paused",
+      "msg": "Trading is paused"
+    },
+    {
+      "code": 6002,
+      "name": "Amount",
+      "msg": "Invalid amount"
+    },
+    {
+      "code": 6003,
+      "name": "Funds",
+      "msg": "Insufficient funds"
+    },
+    {
+      "code": 6004,
+      "name": "Arithmetic",
+      "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6005,
+      "name": "Trigger",
+      "msg": "Invalid SL/TP; stop must be before liquidation"
+    },
+    {
+      "code": 6006,
+      "name": "Slippage",
+      "msg": "Entry price moved outside the limit"
+    },
+    {
+      "code": 6007,
+      "name": "Leverage",
+      "msg": "Invalid leverage"
+    },
+    {
+      "code": 6008,
+      "name": "Capacity",
+      "msg": "Claim capacity reached; wait for settlement"
+    },
+    {
+      "code": 6009,
+      "name": "NoSlot",
+      "msg": "No free position slot"
+    },
+    {
+      "code": 6010,
+      "name": "OpenInterest",
+      "msg": "Open interest cap reached"
+    },
+    {
+      "code": 6011,
+      "name": "Hold",
+      "msg": "Minimum hold time not reached"
+    },
+    {
+      "code": 6012,
+      "name": "State",
+      "msg": "Invalid position state"
+    },
+    {
+      "code": 6013,
+      "name": "Unauthorized",
+      "msg": "Unauthorized"
+    },
+    {
+      "code": 6014,
+      "name": "Mint",
+      "msg": "Invalid USDC mint"
+    },
+    {
+      "code": 6015,
+      "name": "Faucet",
+      "msg": "Faucet interval not elapsed"
+    },
+    {
+      "code": 6016,
+      "name": "Bucket",
+      "msg": "Invalid reserve bucket"
+    },
+    {
+      "code": 6017,
+      "name": "Snapshot",
+      "msg": "Invalid committed trader snapshot"
+    },
+    {
+      "code": 6018,
+      "name": "Oracle",
+      "msg": "Oracle price unavailable"
+    },
+    {
+      "code": 6019,
+      "name": "Market",
+      "msg": "Invalid market"
+    },
+    {
+      "code": 6020,
+      "name": "Collateral",
+      "msg": "Invalid collateral kind"
+    },
+    {
+      "code": 6021,
+      "name": "Params",
+      "msg": "Invalid parameters"
+    },
+    {
+      "code": 6022,
+      "name": "Precision",
+      "msg": "Price feed too coarse for this leverage"
+    },
+    {
+      "code": 6023,
+      "name": "Delegated",
+      "msg": "Trader is delegated to the rollup"
+    },
+    {
+      "code": 6024,
+      "name": "Positions",
+      "msg": "Close every position first"
+    },
+    {
+      "code": 6025,
+      "name": "Balance",
+      "msg": "Rollup balance is not empty; cash out first"
+    },
+    {
+      "code": 6026,
+      "name": "Unsettled",
+      "msg": "Results are not settled on base yet; apply the trader first"
+    },
+    {
+      "code": 6027,
+      "name": "Unreconciled",
+      "msg": "Custody still has queued winnings or a withdrawal to pay"
+    },
+    {
+      "code": 6028,
+      "name": "Stopped",
+      "msg": "This market is not trading right now"
+    },
+    {
+      "code": 6029,
+      "name": "Queue",
+      "msg": "The redemption queue is full; try again when it has moved"
+    },
+    {
+      "code": 6030,
+      "name": "PoolLimit",
+      "msg": "This position is larger than the pool allows: at most 10 times its USDC"
+    },
+    {
+      "code": 6031,
+      "name": "NothingToRelay",
+      "msg": "Solana already has every withdrawal of this account"
+    },
+    {
+      "code": 6032,
+      "name": "RelayEarly",
+      "msg": "The withdrawal was sent a moment ago; a courier may carry it once it is late"
+    },
+    {
+      "code": 6033,
+      "name": "Courier",
+      "msg": "This courier carries no message for this account"
+    }
+  ],
+  "types": [
+    {
+      "name": "Applied",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "usdc_withdrawn",
+            "docs": [
+              "USDC withdrawal this snapshot recorded, USDC sent to the owner now and",
+              "USDC still waiting to be sent."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdc_paid",
+            "type": "u64"
+          },
+          {
+            "name": "usdc_due",
+            "type": "u64"
+          },
+          {
+            "name": "usdp_withdrawn",
+            "docs": [
+              "USDP withdrawal this snapshot recorded, shares minted to the owner's",
+              "wallet now and shares still waiting to be minted."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdp_minted",
+            "type": "u64"
+          },
+          {
+            "name": "usdp_due",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BaseClaim",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "rank",
+            "docs": [
+              "0 = empty."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "remaining",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Book",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "oi_long",
+            "docs": [
+              "Legacy (the four launch markets): no longer read or written. Open",
+              "interest and caps live in the `Markets` registry."
+            ],
+            "type": {
+              "array": [
+                "u64",
+                4
+              ]
+            }
+          },
+          {
+            "name": "oi_short",
+            "type": {
+              "array": [
+                "u64",
+                4
+              ]
+            }
+          },
+          {
+            "name": "oi_cap",
+            "docs": [
+              "Legacy, see `oi_long`."
+            ],
+            "type": {
+              "array": [
+                "u64",
+                4
+              ]
+            }
+          },
+          {
+            "name": "recent",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "TradeRecord"
+                  }
+                },
+                32
+              ]
+            }
+          },
+          {
+            "name": "leaders",
+            "docs": [
+              "Sorted by realized PnL, descending; empty entries have a default owner."
+            ],
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Leader"
+                  }
+                },
+                10
+              ]
+            }
+          },
+          {
+            "name": "total_trades",
+            "type": "u64"
+          },
+          {
+            "name": "recent_head",
+            "type": "u32"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                3
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ClaimPaid",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "docs": [
+              "Queued winnings the treasury paid into the custody balance."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "paid_out",
+            "docs": [
+              "USDC sent to the owner for withdrawals that were waiting."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "queue_head",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Committed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "trader",
+            "type": "pubkey"
+          },
+          {
+            "name": "fingerprint",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Config",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "usdc_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "usdc_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "sol_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          },
+          {
+            "name": "max_margin_usd",
+            "docs": [
+              "Not a limit any more: the largest position follows the pool",
+              "(`POOL_POSITION_MULTIPLE`). Kept for the account layout and the",
+              "`update_config` parameters."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "min_entry_usd",
+            "type": "u64"
+          },
+          {
+            "name": "max_leverage",
+            "type": "u16"
+          },
+          {
+            "name": "treasury",
+            "docs": [
+              "The pool's USDC as of the last save (a mirror: the pool's books are in",
+              "the ledger, on the rollup)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "synced_operations",
+            "docs": [
+              "Split buckets 1 to 5 as last brought over from the ledger (its totals",
+              "are cumulative; a save moves what is new into `pending`)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "synced_burn",
+            "type": "u64"
+          },
+          {
+            "name": "synced_sdice_rewards",
+            "type": "u64"
+          },
+          {
+            "name": "pending",
+            "docs": [
+              "Production split buckets: 0 unused (rewards raise the USDP index on",
+              "the rollup), 1 operations, 2 perps_burn, 3 sdice_rewards,",
+              "4 sdice_burn, 5 gas. All held as USDC."
+            ],
+            "type": {
+              "array": [
+                "u64",
+                6
+              ]
+            }
+          },
+          {
+            "name": "usdp_shares",
+            "docs": [
+              "Mirrors of the ledger as of the last save: every USDP share (wallets",
+              "and trading accounts) and what one share is worth in USDC times",
+              "`SCALE`. The mint shows the index as its multiplier."
+            ],
+            "type": "u128"
+          },
+          {
+            "name": "usdp_index",
+            "type": "u128"
+          },
+          {
+            "name": "synced_sdice_burn",
+            "type": "u64"
+          },
+          {
+            "name": "total_rewards",
+            "type": "u64"
+          },
+          {
+            "name": "synced_gas",
+            "type": "u64"
+          },
+          {
+            "name": "amm_usd",
+            "docs": [
+              "Devnet SOL->USDC conversion fixture. USD reserve lives in usdc_vault,",
+              "SOL reserve in sol_vault; neither is payout inventory."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "amm_sol",
+            "type": "u64"
+          },
+          {
+            "name": "reserved_a",
+            "type": "u64"
+          },
+          {
+            "name": "custody_usdc",
+            "docs": [
+              "USDC the vault holds for the rollup's books: the traders' balances and",
+              "the pool together. Deposits add to it, withdrawals and the buckets a",
+              "save brings over take from it."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "reserved_b",
+            "type": "u64"
+          },
+          {
+            "name": "faucet_amount",
+            "type": "u64"
+          },
+          {
+            "name": "faucet_interval",
+            "type": "i64"
+          },
+          {
+            "name": "reserved_c",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "usdc_vault_bump",
+            "type": "u8"
+          },
+          {
+            "name": "sol_vault_bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Courier",
+      "docs": [
+        "A courier: the second road from the rollup to Solana.",
+        "",
+        "Solana pays a withdrawal when the trader's account, committed by",
+        "MagicBlock, shows it. MagicBlock can stop delivering the commits of one",
+        "account while it keeps delivering everyone else's (mainnet SDICE, December",
+        "2026). A courier is a small delegated account that carries one owner's",
+        "withdrawal totals in its own commit, so a withdrawal never depends on one",
+        "account's deliveries. Anyone may create a courier, and one that stops",
+        "delivering is simply left behind for another. Solana pays from whichever",
+        "road arrives first; the totals are cumulative, so the other one changes",
+        "nothing (`logic::apply_snapshot_with`)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "index",
+            "type": "u32"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "sends",
+            "docs": [
+              "Messages this courier has sent (MagicBlock prices commits by their",
+              "number within a delegation)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "sent_at",
+            "docs": [
+              "Rollup time of the message it carries; 0 = none yet."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "owner",
+            "docs": [
+              "The message: `owner`'s trader counters as of `sent_at`, for the custody",
+              "with this generation tag (`Custody.legacy_last_claim_id`)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "generation",
+            "type": "u64"
+          },
+          {
+            "name": "usdc_credited",
+            "type": "u64"
+          },
+          {
+            "name": "usdp_credited",
+            "type": "u64"
+          },
+          {
+            "name": "usdc_withdrawn",
+            "type": "u64"
+          },
+          {
+            "name": "usdp_withdrawn",
+            "type": "u64"
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u64",
+                4
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "CrankChanged",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "trader",
+            "type": "pubkey"
+          },
+          {
+            "name": "crank",
+            "type": "pubkey"
+          },
+          {
+            "name": "generation",
+            "type": "u32"
+          },
+          {
+            "name": "active",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Custody",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "usdc_deposited",
+            "docs": [
+              "USDC deposited, ever. The rollup credits what is new."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdp_deposited",
+            "docs": [
+              "USDP deposited from the wallet, ever, in shares."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "credited_usdc",
+            "docs": [
+              "What a trader closed over this custody had been credited with, so a",
+              "new trader is credited only what came after."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "credited_usdp",
+            "type": "u64"
+          },
+          {
+            "name": "reserved_0",
+            "type": "u64"
+          },
+          {
+            "name": "reserved_1",
+            "type": "u64"
+          },
+          {
+            "name": "applied_usdc_withdrawn",
+            "docs": [
+              "Cumulative withdrawals last applied from the committed Trader: USDC,",
+              "and USDP in shares."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "applied_usdp_withdrawn",
+            "type": "u64"
+          },
+          {
+            "name": "reserved_2",
+            "type": "u64"
+          },
+          {
+            "name": "legacy_last_claim_id",
+            "docs": [
+              "The custody's generation tag: set when the custody is created and",
+              "copied into its owner's ledger entry."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "reserved_claims",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "BaseClaim"
+                  }
+                },
+                15
+              ]
+            }
+          },
+          {
+            "name": "reserved_3",
+            "type": "u64"
+          },
+          {
+            "name": "reserved_4",
+            "type": "u64"
+          },
+          {
+            "name": "withdraw_due",
+            "docs": [
+              "Applied USDC withdrawals not yet sent to the owner (their token",
+              "account could not be paid)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "reserved_a",
+            "type": "u128"
+          },
+          {
+            "name": "reserved_b",
+            "type": "u128"
+          },
+          {
+            "name": "reserved_c",
+            "type": "u128"
+          },
+          {
+            "name": "usdp_due",
+            "docs": [
+              "Applied USDP withdrawals (shares) not yet minted to the owner's wallet."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "reserved_d",
+            "type": "u64"
+          },
+          {
+            "name": "reserved_5",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Deposited",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "collateral",
+            "type": "u8"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FeeSwapped",
+      "docs": [
+        "`swap_fee`: the trader paid `paid` (USDC atoms, or USDP shares) worth `usd`",
+        "for `lamports` of SOL from the platform's SOL on the rollup."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "collateral",
+            "type": "u8"
+          },
+          {
+            "name": "paid",
+            "type": "u64"
+          },
+          {
+            "name": "usd",
+            "type": "u64"
+          },
+          {
+            "name": "lamports",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "InitParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "max_margin_usd",
+            "type": "u64"
+          },
+          {
+            "name": "min_entry_usd",
+            "type": "u64"
+          },
+          {
+            "name": "max_leverage",
+            "type": "u16"
+          },
+          {
+            "name": "faucet_amount",
+            "type": "u64"
+          },
+          {
+            "name": "faucet_interval",
+            "type": "i64"
+          },
+          {
+            "name": "amm_usd",
+            "type": "u64"
+          },
+          {
+            "name": "amm_sol",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Leader",
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "realized_pnl_usd",
+            "type": "i64"
+          },
+          {
+            "name": "trades",
+            "type": "u32"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                4
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ledger",
+      "docs": [
+        "The shared ledger, delegated to the ER: the pool's books and a backup of",
+        "every owner's balances. The pool lives here, next to the trades, so a",
+        "result and everything it does to the pool happen in one instruction. A",
+        "save commits it to Solana, paid from its own lamports."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                7
+              ]
+            }
+          },
+          {
+            "name": "dirty_usd",
+            "docs": [
+              "Losses recorded since the last save (USD)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "dirty_since",
+            "docs": [
+              "When the first unsaved change was recorded; 0 = nothing unsaved."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "saved_at",
+            "type": "i64"
+          },
+          {
+            "name": "saves",
+            "type": "u64"
+          },
+          {
+            "name": "pool_usdc",
+            "docs": [
+              "The pool: USDC that backs USDP."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdp_shares",
+            "docs": [
+              "Every USDP share: trading accounts and wallets."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdp_index",
+            "docs": [
+              "What one share is worth in USDC, times `SCALE`. Starts at `SCALE` and",
+              "only rises: the rewards share of every loss raises it at once."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdp_locked",
+            "docs": [
+              "USD value held by open positions that were opened with USDP (their",
+              "shares are retired while the position is open)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "debt",
+            "docs": [
+              "USDC owed to the redemption queue."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_rewards",
+            "docs": [
+              "Rewards that have raised the index, ever."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "buckets",
+            "docs": [
+              "Cumulative split buckets, USDC that left the pool: 1 operations,",
+              "2 perps_burn, 3 sdice_rewards, 4 sdice_burn, 5 gas (0 unused). A save",
+              "brings what is new over to `Config.pending`. Nothing is added to 5 any",
+              "more: the USDC for the platform's SOL costs stays here, in `costs_usdc`."
+            ],
+            "type": {
+              "array": [
+                "u64",
+                6
+              ]
+            }
+          },
+          {
+            "name": "queue_head",
+            "docs": [
+              "The redemption queue, first in, first out: a ring starting at",
+              "`queue_head` with `queue_len` entries."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "queue_len",
+            "type": "u32"
+          },
+          {
+            "name": "queue",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Redemption"
+                  }
+                },
+                32
+              ]
+            }
+          },
+          {
+            "name": "flags",
+            "docs": [
+              "Per entry: 0 free, 1 saved (may be reused), 2 changed since the last save."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                112
+              ]
+            }
+          },
+          {
+            "name": "entries",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "LedgerEntry"
+                  }
+                },
+                112
+              ]
+            }
+          },
+          {
+            "name": "sol_price",
+            "docs": [
+              "SOL price the last save read from the SOL feed, for the conversion on",
+              "base (`lamports * price / LAMPORT_USD_DIVISOR` = USD); 0 = none."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "ops_usd",
+            "docs": [
+              "Operations share (1% of losses) recorded since the last save."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "owner_shares",
+            "docs": [
+              "USDP shares minted for the owner amount of losses that `claim_owner` has",
+              "not moved to a trading account yet. They are part of `usdp_shares` and",
+              "earn like any USDP."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "costs_usdc",
+            "docs": [
+              "USDC set aside for the platform's SOL costs and not spent yet: the costs",
+              "share of every loss and what fee swaps were paid. `sell_sol` pays for",
+              "SOL out of it, so whoever brings the Reserve SOL is paid from here."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "sol_bought",
+            "docs": [
+              "Lamports `sell_sol` has bought, ever."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u64",
+                1
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "LedgerEntry",
+      "docs": [
+        "One owner's balances in the shared ledger, as of their last result: what a",
+        "save backs up on Solana. 72 bytes, no implicit padding."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "generation",
+            "docs": [
+              "`Custody.legacy_last_claim_id` of the custody this belongs to."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdc",
+            "docs": [
+              "USDC: the free balance plus the margins of open USDC positions."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdp_shares",
+            "docs": [
+              "USDP shares held."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdp_locked",
+            "docs": [
+              "USD value in open positions that were opened with USDP."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdc_queued",
+            "docs": [
+              "USDC still owed by the redemption queue."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LedgerFilled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "lamports",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Market",
+      "docs": [
+        "One listed MagicBlock feed. 64 bytes, no implicit padding."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "feed",
+            "docs": [
+              "Oracle PDA `[\"price_feed\", \"pyth-lazer\", lazer_id]` under `ORACLE_PROGRAM`."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "oi_long",
+            "docs": [
+              "USD notional (6 decimals) per side."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "oi_short",
+            "type": "u64"
+          },
+          {
+            "name": "oi_cap",
+            "docs": [
+              "Per side; 0 = unlimited."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "lazer_id",
+            "type": "u32"
+          },
+          {
+            "name": "max_leverage",
+            "docs": [
+              "0 = use `Config.max_leverage`."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "exponent",
+            "docs": [
+              "Decimals of the raw price (the Pyth exponent, negated). The feed",
+              "account's own decimals field is never trusted."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "flags",
+            "docs": [
+              "`MARKET_LISTED | MARKET_OPEN | MARKET_VOID`."
+            ],
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Markets",
+      "docs": [
+        "Market registry, PDA `[\"markets\"]` (`MARKETS_ADDRESS`). The index of an",
+        "entry is the `u8` market of slots, records and events. Zero-copy: never",
+        "materialised on the SBF stack."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "count",
+            "docs": [
+              "Listed entries are `0..count`."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                5
+              ]
+            }
+          },
+          {
+            "name": "entries",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Market"
+                  }
+                },
+                256
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "NewMarket",
+      "docs": [
+        "One `add_markets` entry; its feed account is passed in `remaining_accounts`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "lazer_id",
+            "type": "u32"
+          },
+          {
+            "name": "exponent",
+            "docs": [
+              "Pyth exponent, negated (decimals of the raw price); at most `MAX_EXPONENT`."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "max_leverage",
+            "docs": [
+              "0 = use `Config.max_leverage`."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "oi_cap",
+            "docs": [
+              "Per side; 0 = unlimited."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "OperationsConverted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "usd",
+            "docs": [
+              "USDC taken from the operations bucket."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "sol_price",
+            "type": "u64"
+          },
+          {
+            "name": "operator",
+            "docs": [
+              "Lamports paid to the operator and to the save-fee reservoir."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "reservoir",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "OwnerPaid",
+      "docs": [
+        "`claim_owner` moved owner USDP from the pool's books to a trading account."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "trader",
+            "type": "pubkey"
+          },
+          {
+            "name": "shares",
+            "type": "u64"
+          },
+          {
+            "name": "usdp_index",
+            "type": "u128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ParamsArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "paused",
+            "type": "bool"
+          },
+          {
+            "name": "max_margin_usd",
+            "type": "u64"
+          },
+          {
+            "name": "min_entry_usd",
+            "type": "u64"
+          },
+          {
+            "name": "max_leverage",
+            "type": "u16"
+          },
+          {
+            "name": "faucet_amount",
+            "type": "u64"
+          },
+          {
+            "name": "faucet_interval",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Provided",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "usdc",
+            "type": "u64"
+          },
+          {
+            "name": "shares",
+            "docs": [
+              "USDP shares minted."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdp_index",
+            "type": "u128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Redeemed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "shares",
+            "docs": [
+              "USDP shares burned and the USDC they are worth."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdc",
+            "type": "u64"
+          },
+          {
+            "name": "paid",
+            "docs": [
+              "USDC paid into the USDC balance now; the rest waits in the queue."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdp_index",
+            "type": "u128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Redemption",
+      "docs": [
+        "A redemption waiting for the pool to hold its USDC. 40 bytes."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Relayed",
+      "docs": [
+        "A courier was sent to Solana with `owner`'s withdrawal totals."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "courier",
+            "type": "pubkey"
+          },
+          {
+            "name": "usdc_withdrawn",
+            "type": "u64"
+          },
+          {
+            "name": "usdp_withdrawn",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Slot",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "state",
+            "type": "u8"
+          },
+          {
+            "name": "market",
+            "type": "u8"
+          },
+          {
+            "name": "long",
+            "type": "bool"
+          },
+          {
+            "name": "collateral",
+            "type": "u8"
+          },
+          {
+            "name": "leverage",
+            "type": "u16"
+          },
+          {
+            "name": "margin",
+            "docs": [
+              "Collateral atoms (USDC atoms or lamports)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "entry_usd",
+            "type": "u64"
+          },
+          {
+            "name": "entry",
+            "docs": [
+              "Entry price, PX scale."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "bust",
+            "type": "u64"
+          },
+          {
+            "name": "stop",
+            "docs": [
+              "0 = none."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "take",
+            "docs": [
+              "0 = none."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "opened_at",
+            "type": "i64"
+          },
+          {
+            "name": "nonce",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SolSold",
+      "docs": [
+        "`owner` sold `lamports` of SOL to the Reserve for `usd` USDC, at the feed",
+        "`price` times `percent` / 100."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "lamports",
+            "type": "u64"
+          },
+          {
+            "name": "usd",
+            "type": "u64"
+          },
+          {
+            "name": "price",
+            "type": "u64"
+          },
+          {
+            "name": "percent",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SolVault",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TradeClosed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "slot",
+            "type": "u8"
+          },
+          {
+            "name": "market",
+            "type": "u8"
+          },
+          {
+            "name": "lazer_id",
+            "type": "u32"
+          },
+          {
+            "name": "reason",
+            "type": "u8"
+          },
+          {
+            "name": "exit",
+            "type": "u64"
+          },
+          {
+            "name": "pnl_usd",
+            "type": "i64"
+          },
+          {
+            "name": "profit",
+            "docs": [
+              "Winnings added to the rollup balance (0 for a loss)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdc_available",
+            "docs": [
+              "`Trader.usdc_available` after the close."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TradeOpened",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "slot",
+            "type": "u8"
+          },
+          {
+            "name": "market",
+            "type": "u8"
+          },
+          {
+            "name": "lazer_id",
+            "type": "u32"
+          },
+          {
+            "name": "long",
+            "type": "bool"
+          },
+          {
+            "name": "collateral",
+            "type": "u8"
+          },
+          {
+            "name": "leverage",
+            "type": "u16"
+          },
+          {
+            "name": "margin",
+            "type": "u64"
+          },
+          {
+            "name": "margin_usd",
+            "type": "u64"
+          },
+          {
+            "name": "entry",
+            "type": "u64"
+          },
+          {
+            "name": "nonce",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TradeRecord",
+      "docs": [
+        "Zero-copy (`repr(C)`, explicit padding): Book is too large to borsh-decode",
+        "within the 4 KiB SBF stack frame."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "margin_usd",
+            "type": "u64"
+          },
+          {
+            "name": "pnl_usd",
+            "type": "i64"
+          },
+          {
+            "name": "closed_at",
+            "type": "i64"
+          },
+          {
+            "name": "leverage",
+            "type": "u16"
+          },
+          {
+            "name": "market",
+            "type": "u8"
+          },
+          {
+            "name": "long",
+            "docs": [
+              "1 = long, 0 = short."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "collateral",
+            "type": "u8"
+          },
+          {
+            "name": "reason",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                2
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Trader",
+      "docs": [
+        "Field order matters: `TraderSnapshot` decodes the prefix up to `layout`.",
+        "The account keeps its pre-settle-at-cash-out size (`reserved`)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "usdc_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner_usdc",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "crank",
+            "type": "pubkey"
+          },
+          {
+            "name": "crank_generation",
+            "type": "u32"
+          },
+          {
+            "name": "crank_active",
+            "type": "bool"
+          },
+          {
+            "name": "usdc_credited",
+            "type": "u64"
+          },
+          {
+            "name": "usdp_credited",
+            "type": "u64"
+          },
+          {
+            "name": "usdc_available",
+            "type": "u64"
+          },
+          {
+            "name": "usdp_available",
+            "type": "u64"
+          },
+          {
+            "name": "dividends",
+            "docs": [
+              "Dividends paid on this account's USDP, cumulative, in USD atoms,",
+              "counted up to `dividend_index` (`logic::settle_dividends`). The pool",
+              "pays a dividend by raising the USDP index, so nothing moves in this",
+              "account when one is paid: this is the record of it. (These bytes were",
+              "`usdc_lost`, unused since the USDP model.)"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdp_lost",
+            "type": "u64"
+          },
+          {
+            "name": "usdc_withdrawn",
+            "type": "u64"
+          },
+          {
+            "name": "usdp_withdrawn",
+            "type": "u64"
+          },
+          {
+            "name": "usdc_swapped",
+            "docs": [
+              "Cumulative SOL losses valued in USD at the oracle when realized."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdp_won",
+            "docs": [
+              "Cumulative winnings (USDC) credited to `usdc_available` by winning",
+              "closes. Spendable on the rollup at once; base funds them from the",
+              "treasury when the next commit is applied."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "layout",
+            "docs": [
+              "`SETTLE_LAYOUT` once this program version has adopted the trader;",
+              "until then `usdp_won .. reserved` are the bytes of the old claim list."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "commits",
+            "docs": [
+              "Commits this program version has sent for the trader (MagicBlock",
+              "prices commits by their number within a delegation; a trader delegated",
+              "before settle-at-cash-out has more than this says)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "dirty_since",
+            "docs": [
+              "When the oldest unsettled result was recorded; 0 = nothing unsettled."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "last_activity_ts",
+            "docs": [
+              "Last open or close."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "closing",
+            "docs": [
+              "1 once `close_account` has cashed the trader out and sent it back to",
+              "base: anyone may then run `close_trader`. Cleared by `sync` and `open`.",
+              "Not part of the fingerprint."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "watch_market",
+            "docs": [
+              "`watch`: market index + 1 (0 = none), the price seen and when."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "watch_price",
+            "type": "u64"
+          },
+          {
+            "name": "watch_seen",
+            "type": "i64"
+          },
+          {
+            "name": "slot_price",
+            "docs": [
+              "Per slot: the last price its open or a tick saw, and when it last changed."
+            ],
+            "type": {
+              "array": [
+                "u64",
+                8
+              ]
+            }
+          },
+          {
+            "name": "slot_changed",
+            "type": {
+              "array": [
+                "i64",
+                8
+              ]
+            }
+          },
+          {
+            "name": "custody_generation",
+            "docs": [
+              "`Custody.legacy_last_claim_id` as of the last sync: the tag that ties",
+              "this trader's ledger entry to one custody."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdc_provided",
+            "docs": [
+              "USDC turned into USDP with `provide`, USDC the redemption queue has",
+              "paid back, and USDC it still owes (all cumulative but the last)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdc_redeemed",
+            "type": "u64"
+          },
+          {
+            "name": "usdc_queued",
+            "type": "u64"
+          },
+          {
+            "name": "fee_prepaid",
+            "docs": [
+              "Lamports the last `swap_fee` put in this account for its next commit,",
+              "not spent yet: one swap per commit. Cleared when the account commits."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdc_flipped",
+            "docs": [
+              "How much of the deposited USDC (`usdc_credited`, cumulative) has been",
+              "turned into USDP. Deposits are credited wherever the trader is touched",
+              "and turned at the next instruction that holds the pool."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "relayed_at",
+            "docs": [
+              "When `courier_withdraw` last sent this trader's withdrawals to Solana",
+              "by courier (0 = never). The trader's own commit is in `last_commit_ts`."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "slots",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Slot"
+                  }
+                },
+                8
+              ]
+            }
+          },
+          {
+            "name": "nonce",
+            "type": "u64"
+          },
+          {
+            "name": "dividend_index",
+            "docs": [
+              "The USDP index `dividends` is counted up to. Brought to the pool's",
+              "index before every change of `usdp_available`. Anything outside",
+              "`SCALE..=index` (0 in a new account, or the bytes of the claim id that",
+              "used to be here) means the record has not started."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "last_commit_ts",
+            "type": "i64"
+          },
+          {
+            "name": "committed_fingerprint",
+            "type": "u64"
+          },
+          {
+            "name": "realized_pnl_usd",
+            "type": "i64"
+          },
+          {
+            "name": "trades",
+            "type": "u32"
+          },
+          {
+            "name": "wins",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TraderClosed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "trader_lamports",
+            "docs": [
+              "Lamports of the Trader PDA sent to the owner (rent and unused fee balance)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "custody_closed",
+            "docs": [
+              "True when the Custody held nothing and was closed too."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "custody_lamports",
+            "docs": [
+              "Lamports of the Custody PDA sent to the owner; 0 when it stays."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    }
+  ]
+}

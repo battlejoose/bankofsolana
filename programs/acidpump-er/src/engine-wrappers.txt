@@ -1,0 +1,24 @@
+// Paste these inside the copied #[ephemeral] #[program] module; at crate root:
+// pub mod engine; pub mod oracle; pub use engine::*;
+// use ephemeral_rollups_sdk::anchor::ephemeral;
+
+pub fn er_initialize_risk(ctx: Context<InitializeErRisk>) -> Result<()> { engine::initialize_risk(ctx) }
+pub fn er_initialize_quote(ctx: Context<InitializeErQuote>) -> Result<()> { engine::initialize_quote(ctx) }
+pub fn er_initialize_trader(ctx: Context<InitializeErTrader>) -> Result<()> { engine::initialize_trader(ctx) }
+pub fn er_initialize_fee_payer(ctx: Context<InitializeErFeePayer>, lamports: u64) -> Result<()> { engine::initialize_fee_payer(ctx, lamports) }
+pub fn er_delegate_risk(ctx: Context<DelegateErRisk>) -> Result<()> { engine::delegate_risk(ctx) }
+pub fn er_delegate_quote(ctx: Context<DelegateErQuote>) -> Result<()> { engine::delegate_quote(ctx) }
+pub fn er_delegate_trader(ctx: Context<DelegateErTrader>) -> Result<()> { engine::delegate_trader(ctx) }
+pub fn er_delegate_fee_payer(ctx: Context<DelegateErFeePayer>) -> Result<()> { engine::delegate_fee_payer(ctx) }
+pub fn er_publish_quote(ctx: Context<PublishErQuote>, base_reserve: u64, quote_reserve: u64, fee_bps: [u16;3], publish_time: i64, source_slot: u64) -> Result<()> {
+    engine::publish_quote(ctx, base_reserve, quote_reserve, fee_bps, publish_time, source_slot)
+}
+pub fn er_sample(ctx: Context<SampleErPrices>) -> Result<()> { engine::sample(ctx) }
+pub fn er_sync(ctx: Context<SyncErTrader>) -> Result<()> { engine::sync(ctx) }
+pub fn er_open(ctx: Context<OpenErPosition>, slot: u8, nonce: u64, market: u16, amount: u64, leverage: u16, long: bool, limit_price: u64, min_value: u64, max_value: u64, expires: i64) -> Result<()> {
+    engine::open(ctx, engine::OpenRequest { slot, nonce, market, amount, leverage, long, limit_price, min_value, max_value, expires })
+}
+pub fn er_observe(ctx: Context<ObserveErTrader>) -> Result<()> { engine::observe(ctx) }
+pub fn er_close(ctx: Context<CloseErPosition>, slot: u8, nonce: u64, expires: i64) -> Result<()> { engine::close(ctx, slot, nonce, expires) }
+pub fn er_withdraw(ctx: Context<WithdrawErTrader>, slot: u8, nonce: u64, amount: u64, expires: i64) -> Result<()> { engine::withdraw(ctx, slot, nonce, amount, expires) }
+pub fn er_commit(ctx: Context<CommitErTrader>) -> Result<()> { engine::commit_trader(ctx) }

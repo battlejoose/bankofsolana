@@ -1,0 +1,145 @@
+{
+  "cluster": "mainnet-beta",
+  "launchEnabled": false,
+  "programId": "8Uh8KYcEPdEMSiavjRgEFew3Q5keoozZdA6AoX6az6qc",
+  "stage": "mainnet-test",
+  "acidpumpMint": "4nCmpwne7hCoWTSpAd54uENmCgHJrHTyn4DMPCEMpump",
+  "primaryTokenSource": "existing-pump-fun-token",
+  "secondaryTokenModel": "contract-issued-pool-local-ownership-balances",
+  "launchTransition": {
+    "reuseProgramId": false,
+    "separateDeployment": true,
+    "primaryTokenSource": "fresh-pump-fun-token",
+    "acidpumpMint": null,
+    "freshSecondaryOwnership": true,
+    "carryTestOwnershipIntoLaunch": false,
+    "requirements": [
+      "Deploy the tested production code under a separate program ID with the fresh launch Pump.fun token.",
+      "Initialize fresh pool, secondary ownership, keys and persistent application state.",
+      "Keep test balances, FIFO claims and rewards bound to the SDICE test deployment; do not migrate them.",
+      "Keep test withdrawals and claims available until test liabilities have been handled.",
+      "Verify the independent launch deployment before switching the public website and backend."
+    ]
+  },
+  "quoteMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "wrappedSolMint": "So11111111111111111111111111111111111111112",
+  "adminAuthority": "7MX8VQiMD7itp21g6TdzrCpFS8NBKytZiaemHbXEFx3w",
+  "adminAuthorityKind": "isolated-mainnet-test-keypair",
+  "upgradeAuthority": "HDysh5Urx8SZEsFeDCxRhxg1bTFsejZJNR7wcyG4PZAo",
+  "publisher": "5ikTLEQkDJszk4ncQuUWh3fnd4TYUhr8JMu6EEj85nSu",
+  "sponsor": "DD5DJ3sMaHi4p1yUKNoWhqVDhtBt2krxq89Po5ZeqDA4",
+  "rpcEnvironmentVariable": "ACIDPUMP_MAINNET_RPC_URL",
+  "erRpcEnvironmentVariable": "ACIDPUMP_MAINNET_ER_RPC_URL",
+  "binarySha256": null,
+  "auditReport": null,
+  "loadTestReport": null,
+  "disasterRecoveryReport": null,
+  "walletSecurityReview": null,
+  "liquidityRoutes": [
+    {
+      "localExecutionReport": "reports/acidpump-mainnet-base-settlement.json",
+      "quoteMint": "So11111111111111111111111111111111111111112",
+      "baseMint": "4nCmpwne7hCoWTSpAd54uENmCgHJrHTyn4DMPCEMpump",
+      "pool": "B88u4SDr4GdM6nnfeWdDqGE4VaU3naxtYPnSunECZpGE",
+      "kind": "primary-SOL"
+    },
+    {
+      "localExecutionReport": "reports/acidpump-mainnet-base-settlement.json",
+      "quoteMint": "So11111111111111111111111111111111111111112",
+      "baseMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "pool": "Gf7sXMoP8iRw4iiXmJ1nq4vxcRycbGXy5RL8a8LnTd3v",
+      "kind": "USDC-SOL"
+    }
+  ],
+  "gasReserveSol": 1,
+  "sponsoredBaseDailySol": 0.5,
+  "sponsoredAddFinalizedIncomeLast24h": true,
+  "lossAllocationPercent": {
+    "pool": 90,
+    "gas": 2,
+    "stakers": 7,
+    "burn": 1
+  },
+  "maximumLeverage": 1000,
+  "collateralBacking": {
+    "model": "core-token-stake-entry-close-v1",
+    "stakeMint": "4nCmpwne7hCoWTSpAd54uENmCgHJrHTyn4DMPCEMpump",
+    "capacityBasis": "sum-of-open-entry-usd-before-leverage",
+    "stakePerBetUsd": 1,
+    "collateralValuation": "full-amount-executable-opening-and-closing-quotes",
+    "historicalLowRequired": false,
+    "automaticCloseOrder": "oldest-opened-at-then-nonce",
+    "unlockRequiresNoOpenOrUnsettledBackedPositions": true,
+    "exemptMints": [
+      "So11111111111111111111111111111111111111112",
+      "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "4nCmpwne7hCoWTSpAd54uENmCgHJrHTyn4DMPCEMpump"
+    ],
+    "implementationVerified": false,
+    "winnerProfitBasis": "min-opening-closing-full-bag-usd",
+    "winnerStakeDebit": false,
+    "lossCoverage": "lost-token-fraction-of-positive-full-bag-usd-depreciation",
+    "exhaustedStake": "close-record-pool-shortfall-no-user-debt",
+    "ownershipRewardBasis": "loss-swap-pool-tokens-plus-actual-consumed-backing"
+  },
+  "notes": "Prepared bounded SDICE/SOL/USDC mainnet test. The 1 SOL initial operating reserve is separate from program rent and the 0.5 SOL rolling daily sponsorship budget. No mainnet activation or transaction is authorized by this file.",
+  "publicTradingEnabled": false,
+  "primaryTokenSymbol": "SDICE",
+  "deployer": "3XabFVotsCVtVCCQyE5ouoYg1egk832dybAsV7GQ9Acq",
+  "er": {
+    "rpcUrl": "https://mainnet.magicblock.app",
+    "wsUrl": "wss://mainnet.magicblock.app",
+    "validator": "MAS1Dt9qreoRMQ14YQuhg8UTZMMzDdKhmkZMECCzk57"
+  },
+  "addresses": {
+    "programId": "8Uh8KYcEPdEMSiavjRgEFew3Q5keoozZdA6AoX6az6qc",
+    "config": "CwUHEFntQM7DAEShSNZaDaaTkMPn2krC5kv15WQpwBRb",
+    "pool": "9GxUeAdxbBkSjG9NMeyh9uHns9nNqvb4BRbphAmjRojB",
+    "authority": "5vuqwPbvt9S8xve3wvwBfSMyqAK6zsEUuyvV3hssTDJQ",
+    "primaryAsset": "5rWehHkq4CTQFpy543UDXkro7ZaLxcDifigE2gm4JsvF",
+    "primaryVault": "DixVz8x2cYThqQA1qbUdcRwj12Djnnobc7tmZA79suj7",
+    "quoteMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "quoteVault": "J8d6CHhQfFYrNpGHphncR1FfBdXcRjw57KG1hLvtMyZd",
+    "ownershipPool": "EoZwHfxax6L5CgtWTjurVLqf5CqAAXeYG61oM8e7eA9Y",
+    "gasReserve": "51d4wkBFF73ZwATrZqs25HrvSgYGK5qJ67a4NRiHFsFg"
+  },
+  "routeAudit": "reports/acidpump-mainnet-sdice-audit.json",
+  "erAudit": "reports/acidpump-mainnet-er-audit.json",
+  "readiness": "Isolated local candidate tested; mainnet activation requires funded deployment and exact-build native lifecycle verification",
+  "routePlan": {
+    "primary": {
+      "mint": "4nCmpwne7hCoWTSpAd54uENmCgHJrHTyn4DMPCEMpump",
+      "pool": "B88u4SDr4GdM6nnfeWdDqGE4VaU3naxtYPnSunECZpGE",
+      "quoteMint": "So11111111111111111111111111111111111111112",
+      "tokenProgram": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "executionVerified": false
+    },
+    "usdcPayout": {
+      "pool": "Gf7sXMoP8iRw4iiXmJ1nq4vxcRycbGXy5RL8a8LnTd3v",
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "quoteMint": "So11111111111111111111111111111111111111112",
+      "executionVerified": false
+    },
+    "note": "Verified account bindings and snapshot quotes; requires a mainnet execution adapter and successful lifecycle tests"
+  },
+  "runtimeIsolation": {
+    "dataNamespace": "acidpump-mainnet-test",
+    "privateKeyDirectory": ".keys/acidpump-mainnet-test",
+    "reuseDevnetKeys": false,
+    "reuseDevnetDataVolume": false,
+    "mintTestCopies": false,
+    "faucetEnabled": false
+  },
+  "releaseName": "SDICE mainnet v1",
+  "secondaryTokenSymbol": "pSDICE",
+  "contractLimits": {
+    "maximumEntryUsd": 100,
+    "maximumWalletNotionalUsd": 100000,
+    "maximumMarketSideNotionalUsd": 100000,
+    "requireWalletAdmission": true
+  },
+  "branding": {
+    "primaryLogo": "/tokens/sdice.png",
+    "secondaryLogo": "/acidpump-teal.svg"
+  }
+}
