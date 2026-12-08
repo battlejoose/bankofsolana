@@ -896,6 +896,13 @@ pub fn finalize(
     Ok(closed)
 }
 
+/// Total leveraged volume: an opened position adds its notional (the bet times
+/// the leverage, USD atoms) to the Book. A count for display: it saturates
+/// and can never stop an open.
+pub fn count_volume(book: &mut Book, margin_usd: u64, leverage: u16) {
+    book.total_volume = book.total_volume.saturating_add(margin_usd.saturating_mul(leverage as u64));
+}
+
 pub fn push_recent(book: &mut Book, record: TradeRecord) {
     let head = book.recent_head as usize % RECENT;
     book.recent[head] = record;

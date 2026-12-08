@@ -5029,6 +5029,16 @@
             "type": "pubkey"
           },
           {
+            "name": "total_volume",
+            "docs": [
+              "Total leveraged volume: the notional (the bet times the leverage, USD",
+              "atoms) of every position opened since the program began counting",
+              "(`logic::count_volume`). (These bytes were the first entry of the legacy",
+              "`oi_long`, zero in every Book: nothing changes size.)"
+            ],
+            "type": "u64"
+          },
+          {
             "name": "oi_long",
             "docs": [
               "Legacy (the four launch markets): no longer read or written. Open",
@@ -5037,7 +5047,7 @@
             "type": {
               "array": [
                 "u64",
-                4
+                3
               ]
             }
           },

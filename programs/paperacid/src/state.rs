@@ -433,9 +433,14 @@ pub struct Leader {
 #[derive(Default, Debug)]
 pub struct Book {
     pub admin: Pubkey,
+    /// Total leveraged volume: the notional (the bet times the leverage, USD
+    /// atoms) of every position opened since the program began counting
+    /// (`logic::count_volume`). (These bytes were the first entry of the legacy
+    /// `oi_long`, zero in every Book: nothing changes size.)
+    pub total_volume: u64,
     /// Legacy (the four launch markets): no longer read or written. Open
     /// interest and caps live in the `Markets` registry.
-    pub oi_long: [u64; 4],
+    pub oi_long: [u64; 3],
     pub oi_short: [u64; 4],
     /// Legacy, see `oi_long`.
     pub oi_cap: [u64; 4],

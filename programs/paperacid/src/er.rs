@@ -366,6 +366,7 @@ pub fn handle_open(ctx: Context<OpenPosition>, request: OpenRequest) -> Result<(
         })??;
 
         let slot = a.trader.slots[index];
+        logic::count_volume(&mut *a.book.load_mut()?, slot.entry_usd, slot.leverage);
         emit!(TradeOpened {
             owner: a.owner.key(),
             slot: index as u8,

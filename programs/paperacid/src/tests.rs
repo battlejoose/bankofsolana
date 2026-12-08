@@ -2329,7 +2329,29 @@ fn open_interest_lives_in_the_registry_not_the_book() {
     let closed = finalize(&mut t, &mut b, &mut m, i, px(99), REASON_MANUAL, None, 10).unwrap();
     assert_eq!((closed.record.market, closed.lazer_id), (3, 2));
     assert_eq!(m.entries[3].oi_short, 0);
-    assert_eq!((b.oi_long, b.oi_short, b.oi_cap), ([0; 4], [0; 4], [0; 4]), "legacy Book arrays untouched");
+    assert_eq!((b.oi_long, b.oi_short, b.oi_cap), ([0; 3], [0; 4], [0; 4]), "legacy Book arrays untouched");
+}
+
+#[test]
+fn every_open_adds_its_leveraged_size_to_the_books_total_volume() {
+    let mut b = book();
+    assert_eq!(b.total_volume, 0);
+    count_volume(&mut b, 10 * USD, 100);
+    count_volume(&mut b, 250 * USD, 4);
+    assert_eq!(b.total_volume, 2_000 * USD, "10 at 100x and 250 at 4x");
+    // Closing counts nothing: the volume is what was opened.
+    let (mut t, mut m) = (trader(1_000 * USD, 0), registry());
+    let i = open_px(&mut t, &mut m, &limits(), &usdc_request(true, 100, 10), px(100), None, 0).unwrap();
+    finalize(&mut t, &mut b, &mut m, i, px(101), REASON_MANUAL, None, 10).unwrap();
+    assert_eq!((b.total_volume, b.total_trades), (2_000 * USD, 1));
+    // It is a count for display: at the end of its range it stops, and never fails an open.
+    b.total_volume = u64::MAX - 5;
+    count_volume(&mut b, u64::MAX, 1_000);
+    assert_eq!(b.total_volume, u64::MAX);
+    // The field sits where the first legacy open-interest entry was: the Book keeps its size and
+    // every other field its place.
+    assert_eq!(std::mem::offset_of!(Book, total_volume), 32);
+    assert_eq!(std::mem::offset_of!(Book, oi_short), 32 + 8 * LEGACY_BOOK_MARKETS);
 }
 
 // =====================================================================
