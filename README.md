@@ -13,7 +13,8 @@ The on-chain program behind [bankofsolana.xyz](https://bankofsolana.xyz): perpet
 | Executable | 802,432 bytes, SHA-256 `1877fb766775f0a7e36a21bdb3de4cd721d7a046ac125364d1af0c4f642b68f1` |
 | Hash compared by `solana-verify` | `e7677b7bf22bd2356543e03ccd06cd4d9f0f32d4073b214fb95b4bfdc37b3bfa` (trailing zero padding removed) |
 | Pool token (USDP) | [`F2wxssLqsvoEDPk9RG7gds2UQn8jbjLHAZwe9vySxrBn`](https://solscan.io/token/F2wxssLqsvoEDPk9RG7gds2UQn8jbjLHAZwe9vySxrBn), Token-2022, minted and burned only by the program |
-| Public IDL | [`metadata/idl.json`](metadata/idl.json), also published on chain |
+| Verified build | [Verified](https://verify.osec.io/status/F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1) against commit [`d9efb4a`](https://github.com/battlejoose/bankofsolana/tree/d9efb4ae03ea6b2850930a48ceb6448e0873b281) of this repository |
+| Public IDL | [`metadata/idl.onchain.json`](metadata/idl.onchain.json) is published on chain; [`metadata/idl.json`](metadata/idl.json) is the same IDL with its doc comments |
 
 ## What is here
 
@@ -21,7 +22,7 @@ The on-chain program behind [bankofsolana.xyz](https://bankofsolana.xyz): perpet
 - `programs/acidpump-er`: a library the program links for fixed-point math, fee and oracle constants. Its own entrypoint is not part of this build and its tests are not included.
 - `deployments/acidpump-mainnet-test.json`: read by that library's build script. None of its text ends up in the executable.
 - `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`: the workspace, the exact dependency versions and the optimization level of the deployed build.
-- `metadata/`: the IDL and the security contact record published for the program on chain.
+- `metadata/`: the IDL and the security contact record published for the program on chain, byte for byte (`idl.onchain.json`, `security.json`), and the IDL with its doc comments (`idl.json`).
 
 ## Reproduce the build
 
@@ -43,6 +44,26 @@ solana-verify build "$PWD" --library-name paperacid --arch v3 \
 The `mainnet` feature selects the mainnet program address, MagicBlock's US validator and Circle's USDC, and leaves the devnet-only instructions out of the program.
 
 A reproduced build shows that this source is what runs on chain. It is not a security audit.
+
+## Verification record
+
+On December 8, 2026 (UTC) the public verifier rebuilt commit `d9efb4ae03ea6b2850930a48ceb6448e0873b281` and found it equal to the program on mainnet ([job](https://verify.osec.io/job/dd96482c-0520-418f-a0f2-9de8905418fc)). The records below are signed by the program's upgrade authority, `5t2AQ4wTNXXkpg4PbscyhU8FSxi3NUJUsowmBFBTKsvQ`.
+
+| Record | Account |
+| --- | --- |
+| Verified-build record (repository, commit, build arguments) | [`21RmKtLSdFtGzXyX6FMtCXi3U7kwGWPAa1ZiBBDEkneH`](https://solscan.io/account/21RmKtLSdFtGzXyX6FMtCXi3U7kwGWPAa1ZiBBDEkneH) |
+| IDL | [`EKKNUrBzXge4PRJaQnkHh9MAo6kNFLegJHgWw2YPQnit`](https://solscan.io/account/EKKNUrBzXge4PRJaQnkHh9MAo6kNFLegJHgWw2YPQnit) |
+| Name and security contact | [`8UnDxh4UUTkb4N13TcDrEwDGtswSdUfGvhXf6Bg8Tfaw`](https://solscan.io/account/8UnDxh4UUTkb4N13TcDrEwDGtswSdUfGvhXf6Bg8Tfaw) |
+
+Read them yourself:
+
+```sh
+npx @solana-program/program-metadata@0.11.0 fetch idl F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1
+npx @solana-program/program-metadata@0.11.0 fetch security F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1
+solana-verify get-program-pda -um --program-id F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1 --signer 5t2AQ4wTNXXkpg4PbscyhU8FSxi3NUJUsowmBFBTKsvQ
+```
+
+The program is upgradeable. After an upgrade it stays unverified until the new source is published here and verified again.
 
 ## Security
 
