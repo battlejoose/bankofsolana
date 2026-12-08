@@ -56,23 +56,23 @@ fn pay_usdc<'info>(
 }
 
 /// True when `account` is an initialized Token-2022 account of `owner` for the
-/// USDP mint (mint at 0, owner at 32, state at 108).
+/// USDPR mint (mint at 0, owner at 32, state at 108).
 fn usdp_payable(account: &AccountInfo, owner: &Pubkey) -> bool {
     if account.owner != &TOKEN_2022 {
         return false;
     }
     let Ok(data) = account.try_borrow_data() else { return false };
-    data.len() >= 165 && data[..32] == USDP_MINT.to_bytes() && data[32..64] == owner.to_bytes() && data[108] == 1
+    data.len() >= 165 && data[..32] == USDPR_MINT.to_bytes() && data[32..64] == owner.to_bytes() && data[108] == 1
 }
 
-/// A Token-2022 instruction signed by the config PDA (the USDP mint's authority).
+/// A Token-2022 instruction signed by the config PDA (the USDPR mint's authority).
 fn config_signed<'info>(config: &Account<'info, Config>, ix: &Instruction, infos: &[AccountInfo<'info>]) -> Result<()> {
     let bump = [config.bump];
     invoke_signed(ix, infos, &[&[CONFIG_SEED, &bump]])?;
     Ok(())
 }
 
-/// Mints `shares` of USDP to `to`.
+/// Mints `shares` of USDPR to `to`.
 fn mint_usdp<'info>(
     config: &Account<'info, Config>,
     mint: &AccountInfo<'info>,
@@ -91,7 +91,7 @@ fn mint_usdp<'info>(
     config_signed(config, &ix, &[mint.clone(), to.clone(), config.to_account_info(), token_2022.clone()])
 }
 
-/// Burns `shares` of USDP from the owner's token account; the owner signs.
+/// Burns `shares` of USDPR from the owner's token account; the owner signs.
 fn burn_usdp<'info>(
     owner: &AccountInfo<'info>,
     mint: &AccountInfo<'info>,
@@ -108,13 +108,13 @@ fn burn_usdp<'info>(
 }
 
 /// Shows the index on the mint: its multiplier becomes `usdp_index / SCALE`,
-/// which is what every wallet scales its USDP balance by. Does nothing when
+/// which is what every wallet scales its USDPR balance by. Does nothing when
 /// the mint already shows it (new multiplier at 218 of the mint account).
 fn sync_multiplier<'info>(config: &Account<'info, Config>, mint: &AccountInfo<'info>, token_2022: &AccountInfo<'info>) -> Result<()> {
     let multiplier = (config.usdp_index as f64 / logic::SCALE as f64).to_le_bytes();
     {
         let data = mint.try_borrow_data()?;
-        if data.len() < USDP_MINT_SPACE || data[218..226] == multiplier {
+        if data.len() < USDPR_MINT_SPACE || data[218..226] == multiplier {
             return Ok(());
         }
     }
@@ -302,7 +302,7 @@ pub struct InitLedger<'info> {
     pub system_program: Program<'info, System>,
 }
 
-/// Creates the ledger: an empty pool with USDP at one to one. Whatever the
+/// Creates the ledger: an empty pool with USDPR at one to one. Whatever the
 /// vault already holds for the books (nothing on a new deployment; on devnet
 /// what `init_usdp` carried over) starts as the pool's USDC, so create it
 /// before any trader deposits.
@@ -624,16 +624,16 @@ pub struct Deposit<'info> {
     #[account(mut, seeds = [b"custody2", owner.key().as_ref()], bump = custody.bump, has_one = owner)]
     pub custody: Box<Account<'info, Custody>>,
     /// CHECK: The owner's USDC account; the token program checks it. Not
-    /// touched by a USDP deposit.
+    /// touched by a USDPR deposit.
     #[account(mut)]
     pub owner_usdc: UncheckedAccount<'info>,
     /// CHECK: The config's USDC vault; the token program checks the mint.
     #[account(mut, address = config.usdc_vault)]
     pub usdc_vault: UncheckedAccount<'info>,
     /// CHECK: Fixed address.
-    #[account(mut, address = USDP_MINT)]
+    #[account(mut, address = USDPR_MINT)]
     pub usdp_mint: UncheckedAccount<'info>,
-    /// CHECK: The owner's USDP account; the token program checks it. Not
+    /// CHECK: The owner's USDPR account; the token program checks it. Not
     /// touched by a USDC deposit.
     #[account(mut)]
     pub owner_usdp: UncheckedAccount<'info>,
@@ -643,15 +643,15 @@ pub struct Deposit<'info> {
     pub token_2022: UncheckedAccount<'info>,
 }
 
-/// Moves USDC, or USDP (`amount` is then shares, the wallet's raw token
+/// Moves USDC, or USDPR (`amount` is then shares, the wallet's raw token
 /// amount), from the wallet into the trading account. The rollup credits it
 /// at its next sync.
 pub fn handle_deposit(ctx: Context<Deposit>, collateral: u8, amount: u64) -> Result<()> {
     let a = ctx.accounts;
     require!(!a.config.paused, Fault::Paused);
     require!(amount > 0, Fault::Amount);
-    require!(collateral <= USDP, Fault::Collateral);
-    let credited = if collateral == USDP {
+    require!(collateral <= USDPR, Fault::Collateral);
+    let credited = if collateral == USDPR {
         let (mint, token_2022) = (a.usdp_mint.to_account_info(), a.token_2022.to_account_info());
         // The tokens are burned; the same number of shares is credited on
         // the rollup at the next sync. They exist all along in the pool's count.
@@ -700,9 +700,9 @@ pub struct Apply<'info> {
     #[account(mut)]
     pub owner_usdc: UncheckedAccount<'info>,
     /// CHECK: Fixed address.
-    #[account(mut, address = USDP_MINT)]
+    #[account(mut, address = USDPR_MINT)]
     pub usdp_mint: UncheckedAccount<'info>,
-    /// CHECK: Where the owner's USDP is minted: a USDP token account of theirs
+    /// CHECK: Where the owner's USDPR is minted: a USDPR token account of theirs
     /// (`usdp_payable`). One that cannot be paid leaves the withdrawal waiting
     /// in `Custody.usdp_due` for a later `apply`.
     #[account(mut)]
@@ -752,7 +752,7 @@ struct Payout<'a, 'info> {
 }
 
 /// Sends the owner what `snapshot` says left the trading account: USDC from
-/// the vault, USDP minted share for share. The one settlement both roads end
+/// the vault, USDPR minted share for share. The one settlement both roads end
 /// in: the trader's own commit (`apply`) and a courier's (`apply_courier`).
 fn settle<'info>(
     config: &mut Account<'info, Config>,
@@ -865,7 +865,7 @@ pub struct ApplyCourier<'info> {
     #[account(mut)]
     pub owner_usdc: UncheckedAccount<'info>,
     /// CHECK: Fixed address.
-    #[account(mut, address = USDP_MINT)]
+    #[account(mut, address = USDPR_MINT)]
     pub usdp_mint: UncheckedAccount<'info>,
     /// CHECK: As in `Apply`: one that cannot be paid leaves the withdrawal in
     /// `Custody.usdp_due`.
@@ -965,7 +965,7 @@ pub fn handle_close_trader(ctx: Context<CloseTrader>) -> Result<()> {
     Ok(())
 }
 
-// ----- USDP: the mint -----
+// ----- USDPR: the mint -----
 
 #[derive(Accounts)]
 pub struct InitUsdp<'info> {
@@ -973,7 +973,7 @@ pub struct InitUsdp<'info> {
     pub admin: Signer<'info>,
     #[account(mut, address = CONFIG_ADDRESS, has_one = admin)]
     pub config: Box<Account<'info, Config>>,
-    /// CHECK: The USDP mint PDA, created here.
+    /// CHECK: The USDPR mint PDA, created here.
     #[account(mut, seeds = [b"usdp"], bump)]
     pub usdp_mint: UncheckedAccount<'info>,
     /// CHECK: Fixed address.
@@ -982,9 +982,9 @@ pub struct InitUsdp<'info> {
     pub system_program: Program<'info, System>,
 }
 
-/// Creates the USDP mint (Token-2022, scaled UI amount, six decimals, mint
+/// Creates the USDPR mint (Token-2022, scaled UI amount, six decimals, mint
 /// and multiplier authority: the config PDA) and starts the index at one to
-/// one. A config from before USDP starts over: what the earlier reward
+/// one. A config from before USDPR starts over: what the earlier reward
 /// system and its trader accounts still held in the vault becomes the pool's.
 pub fn handle_init_usdp(ctx: Context<InitUsdp>) -> Result<()> {
     let bump = [ctx.bumps.usdp_mint];
@@ -995,12 +995,12 @@ pub fn handle_init_usdp(ctx: Context<InitUsdp>) -> Result<()> {
 
     // Transfer + allocate + assign: a mint address somebody sent lamports to
     // cannot block the creation.
-    let rent = Rent::get()?.minimum_balance(USDP_MINT_SPACE);
+    let rent = Rent::get()?.minimum_balance(USDPR_MINT_SPACE);
     system_transfer(&a.admin.to_account_info(), &mint, rent.saturating_sub(mint.lamports()))?;
     let system = a.system_program.key();
     system_program::allocate(
         CpiContext::new_with_signer(system, system_program::Allocate { account_to_allocate: mint.clone() }, &[seeds]),
-        USDP_MINT_SPACE as u64,
+        USDPR_MINT_SPACE as u64,
     )?;
     system_program::assign(
         CpiContext::new_with_signer(system, system_program::Assign { account_to_assign: mint.clone() }, &[seeds]),
@@ -1014,12 +1014,12 @@ pub fn handle_init_usdp(ctx: Context<InitUsdp>) -> Result<()> {
     data.extend_from_slice(&1f64.to_le_bytes());
     let accounts = vec![AccountMeta::new(mint.key(), false)];
     invoke(&Instruction { program_id: TOKEN_2022, accounts: accounts.clone(), data }, &[mint.clone(), token_2022.clone()])?;
-    let mut data = vec![20u8, USDP_DECIMALS];
+    let mut data = vec![20u8, USDPR_DECIMALS];
     data.extend_from_slice(authority.as_ref());
     data.push(0);
     invoke(&Instruction { program_id: TOKEN_2022, accounts, data }, &[mint.clone(), token_2022.clone()])?;
 
-    // A config from before USDP starts over: what the earlier system and its
+    // A config from before USDPR starts over: what the earlier system and its
     // trader accounts still held in the vault (the payout pool, undistributed
     // rewards, rewards owed, the rewards bucket) becomes USDC held for the
     // books, which `init_ledger` hands to the pool. On a new config all of it
@@ -1033,6 +1033,86 @@ pub fn handle_init_usdp(ctx: Context<InitUsdp>) -> Result<()> {
     c.usdp_shares = 0;
     c.usdp_index = logic::SCALE;
     Ok(())
+}
+
+// ----- USDPR: its name -----
+
+#[derive(Accounts)]
+pub struct NameToken<'info> {
+    /// Pays for the record and becomes its update authority.
+    #[account(mut)]
+    pub admin: Signer<'info>,
+    #[account(address = CONFIG_ADDRESS, has_one = admin)]
+    pub config: Box<Account<'info, Config>>,
+    /// CHECK: The USDPR mint.
+    #[account(mut, address = USDPR_MINT)]
+    pub usdp_mint: UncheckedAccount<'info>,
+    /// CHECK: The mint's Metaplex metadata account, created here.
+    #[account(mut, address = USDPR_METADATA)]
+    pub metadata: UncheckedAccount<'info>,
+    /// CHECK: Fixed address.
+    #[account(address = TOKEN_METADATA)]
+    pub token_metadata: UncheckedAccount<'info>,
+    /// CHECK: Fixed address.
+    #[account(address = TOKEN_2022)]
+    pub token_2022: UncheckedAccount<'info>,
+    pub system_program: Program<'info, System>,
+    /// CHECK: Fixed address.
+    #[account(address = INSTRUCTIONS_SYSVAR)]
+    pub instructions: UncheckedAccount<'info>,
+}
+
+/// Creates the USDPR mint's Metaplex metadata record: Metaplex's `Create`
+/// (the one instruction it accepts for a Token-2022 mint), signed by the
+/// config PDA as the mint's authority. A fungible token: no creators, no
+/// royalty, no collection, no edition. The record stays changeable by its
+/// update authority, the admin. Metaplex refuses a second record for the
+/// same mint, so this runs once.
+pub fn handle_name_token(ctx: Context<NameToken>, name: String, symbol: String, uri: String) -> Result<()> {
+    let a = ctx.accounts;
+    // Create = 42, CreateArgs::V1 = 0, then the asset data in Borsh.
+    let mut data = vec![42u8, 0];
+    for text in [&name, &symbol, &uri] {
+        data.extend_from_slice(&(text.len() as u32).to_le_bytes());
+        data.extend_from_slice(text.as_bytes());
+    }
+    data.extend_from_slice(&[
+        0, 0, // seller fee basis points: none
+        0, // creators: none
+        0, // primary sale happened: no
+        1, // mutable
+        2, // token standard: fungible
+        0, 0, 0, 0, // collection, uses, collection details, rule set: none
+        1, USDPR_DECIMALS, // decimals
+        0, // print supply: none
+    ]);
+    let (admin, config) = (a.admin.key(), a.config.key());
+    let accounts = vec![
+        AccountMeta::new(a.metadata.key(), false),
+        // No master edition: Metaplex reads its own address as "none".
+        AccountMeta::new_readonly(TOKEN_METADATA, false),
+        AccountMeta::new(a.usdp_mint.key(), false),
+        // The mint's authority.
+        AccountMeta::new_readonly(config, true),
+        // The payer, and then the update authority.
+        AccountMeta::new(admin, true),
+        AccountMeta::new(admin, true),
+        AccountMeta::new_readonly(system_program::ID, false),
+        AccountMeta::new_readonly(INSTRUCTIONS_SYSVAR, false),
+        AccountMeta::new_readonly(TOKEN_2022, false),
+    ];
+    let ix = Instruction { program_id: TOKEN_METADATA, accounts, data };
+    let infos = [
+        a.metadata.to_account_info(),
+        a.token_metadata.to_account_info(),
+        a.usdp_mint.to_account_info(),
+        a.config.to_account_info(),
+        a.admin.to_account_info(),
+        a.system_program.to_account_info(),
+        a.instructions.to_account_info(),
+        a.token_2022.to_account_info(),
+    ];
+    config_signed(&a.config, &ix, &infos)
 }
 
 // ----- faucet (devnet test USDC) -----
@@ -1167,7 +1247,7 @@ pub struct ConvertOperations<'info> {
     pub reservoir: UncheckedAccount<'info>,
     /// CHECK: Fixed address. The save's last action also shows the index the
     /// save's losses raised on the mint.
-    #[account(mut, address = USDP_MINT)]
+    #[account(mut, address = USDPR_MINT)]
     pub usdp_mint: UncheckedAccount<'info>,
     /// CHECK: Fixed address.
     #[account(address = TOKEN_2022)]
@@ -1175,7 +1255,7 @@ pub struct ConvertOperations<'info> {
 }
 
 /// The one action of a save. Brings the pool's totals over from the saved
-/// ledger (`logic::sync_pool`) and writes the USDP index to the mint. Then
+/// ledger (`logic::sync_pool`) and writes the USDPR index to the mint. Then
 /// sells the operations bucket (`pending[5]`, 1% of every loss) for SOL at the
 /// price the last save wrote into the ledger, and pays `RESERVOIR_PERCENT` of
 /// the SOL to the reservoir and the rest to the operator. It runs as an action
@@ -1189,11 +1269,11 @@ pub fn handle_convert_operations(ctx: Context<ConvertOperations>) -> Result<()> 
         require!(data.len() >= size && data[..8] == *Ledger::DISCRIMINATOR, Fault::Snapshot);
         let ledger: &Ledger = bytemuck::try_from_bytes(&data[8..size]).map_err(|_| Fault::Snapshot)?;
         // The pool's books are on the rollup: the saved copy brings the new
-        // bucket amounts and the USDP index over.
+        // bucket amounts and the USDPR index over.
         logic::sync_pool(&mut a.config, ledger)?;
         (ledger.sol_price, ledger.saved_at)
     };
-    // Wallets scale every USDP balance by the index: show the new one.
+    // Wallets scale every USDPR balance by the index: show the new one.
     sync_multiplier(&a.config, &a.usdp_mint.to_account_info(), &a.token_2022.to_account_info())?;
     // Mainnet sells nothing here: the costs stay on the rollup, where they pay
     // whoever sells the Reserve SOL (`sell_sol`). What follows is the devnet

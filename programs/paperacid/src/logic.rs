@@ -294,13 +294,13 @@ pub fn auto_settle_due(trader: &Trader, now: i64) -> bool {
 /// cumulative). Winnings need no sync: the rollup balance already holds them.
 /// A synced trader is back at work, so it is no longer marked for closing.
 ///
-/// The program trades in USDP only (owner's rule). A USDC deposit is credited
-/// here and turned into USDP by `pool_flip_deposits` in the same instruction;
+/// The program trades in USDPR only (owner's rule). A USDC deposit is credited
+/// here and turned into USDPR by `pool_flip_deposits` in the same instruction;
 /// on chain `sync_trader` is only called together with it
 /// (`er::sync_and_flip`), and every instruction that credits deposits holds the
 /// pool, so a USDC deposit never becomes a USDC balance.
 ///
-/// A USDP deposit adds to `usdp_available`, so the caller brings the dividend
+/// A USDPR deposit adds to `usdp_available`, so the caller brings the dividend
 /// record up to the pool's index first (`sync_and_flip` does all three).
 pub fn sync_trader(trader: &mut Trader, custody: &Custody) {
     sync_without_deposits(trader, custody);
@@ -317,7 +317,7 @@ pub fn sync_trader(trader: &mut Trader, custody: &Custody) {
 /// `sync_trader` without the deposits, for a tick that was not handed the
 /// ledger (its crank template always carries it; this is the guard): they stay
 /// uncredited until an instruction that holds the pool credits them, USDC as
-/// USDP and USDP with the dividend record brought up first.
+/// USDPR and USDPR with the dividend record brought up first.
 pub fn sync_without_deposits(trader: &mut Trader, custody: &Custody) {
     adopt_layout(trader);
     trader.closing = 0;
@@ -326,7 +326,7 @@ pub fn sync_without_deposits(trader: &mut Trader, custody: &Custody) {
 
 /// What an instruction that holds the pool does to a trader before anything
 /// else: the dividend record is brought up to the pool's index, new deposits
-/// are credited, and deposited USDC becomes USDP. Returns the USDC turned.
+/// are credited, and deposited USDC becomes USDPR. Returns the USDC turned.
 pub fn sync_and_flip(pool: &mut Ledger, trader: &mut Trader, custody: &Custody) -> Result<u64> {
     settle_dividends(trader, pool.usdp_index);
     sync_trader(trader, custody);
@@ -334,7 +334,7 @@ pub fn sync_and_flip(pool: &mut Ledger, trader: &mut Trader, custody: &Custody) 
 }
 
 pub fn available_mut(trader: &mut Trader, collateral: u8) -> &mut u64 {
-    if collateral == USDP {
+    if collateral == USDPR {
         &mut trader.usdp_available
     } else {
         &mut trader.usdc_available
@@ -348,13 +348,13 @@ pub fn available_mut(trader: &mut Trader, collateral: u8) -> &mut u64 {
 /// record at the pool's index (`record_withdrawal_all`, `record_close`: the same).
 pub fn record_withdrawal(trader: &mut Trader, collateral: u8, amount: u64) -> Result<()> {
     adopt_layout(trader);
-    require!(collateral <= USDP, Fault::Collateral);
+    require!(collateral <= USDPR, Fault::Collateral);
     let available = available_mut(trader, collateral);
     // `u64::MAX`: everything in that currency (what a fee swap left of it).
     let amount = if amount == u64::MAX { *available } else { amount };
     require!(amount > 0, Fault::Amount);
     *available = sub(*available, amount)?;
-    if collateral == USDP {
+    if collateral == USDPR {
         trader.usdp_withdrawn = add(trader.usdp_withdrawn, amount)?;
     } else {
         trader.usdc_withdrawn = add(trader.usdc_withdrawn, amount)?;
@@ -376,18 +376,18 @@ pub fn record_withdrawal_all(trader: &mut Trader) -> Result<(u64, u64)> {
 }
 
 /// The minimum of a `withdraw`: the amount must be worth `MIN_WITHDRAW_USD`
-/// (USDP at `index`). `u64::MAX` (everything in that currency) is also let
+/// (USDPR at `index`). `u64::MAX` (everything in that currency) is also let
 /// through when a fee swap has just been paid for this withdrawal: it then
 /// takes out what that swap left, which may be a little under the minimum.
 pub fn check_min_withdrawal(trader: &Trader, collateral: u8, amount: u64, index: u64) -> Result<()> {
-    require!(collateral <= USDP, Fault::Collateral);
+    require!(collateral <= USDPR, Fault::Collateral);
     let all = amount == u64::MAX;
-    let amount = match (all, collateral == USDP) {
+    let amount = match (all, collateral == USDPR) {
         (true, true) => trader.usdp_available,
         (true, false) => trader.usdc_available,
         _ => amount,
     };
-    let value = if collateral == USDP { to_value(amount, index)? } else { amount };
+    let value = if collateral == USDPR { to_value(amount, index)? } else { amount };
     require!(value >= MIN_WITHDRAW_USD || (all && trader.fee_prepaid > 0), Fault::Amount);
     Ok(())
 }
@@ -400,14 +400,14 @@ pub fn fee_swap_price(lamports: u64, sol_price: u64) -> Result<u64> {
     Ok(math::ceil(worth, LAMPORT_USD_DIVISOR * 100)?.max(1))
 }
 
-/// The trader's side of a fee swap: `usd` worth of USDC or USDP leaves their
+/// The trader's side of a fee swap: `usd` worth of USDC or USDPR leaves their
 /// balance for the SOL-costs bucket (5), which the next save sells for SOL.
-/// USDC is the trader's own; for USDP, shares worth it are burned and the USDC
+/// USDC is the trader's own; for USDPR, shares worth it are burned and the USDC
 /// behind them leaves the pool. Returns what was paid (USDC atoms or shares),
 /// or None, changing nothing, when the balance (or the pool) does not hold it.
 pub fn pool_fee_swap(pool: &mut Ledger, trader: &mut Trader, collateral: u8, usd: u64) -> Result<Option<u64>> {
-    require!(collateral <= USDP, Fault::Collateral);
-    let paid = if collateral == USDP {
+    require!(collateral <= USDPR, Fault::Collateral);
+    let paid = if collateral == USDPR {
         let shares = to_shares_up(usd, pool.usdp_index)?;
         if trader.usdp_available < shares || pool.pool_usdc < usd {
             return Ok(None);
@@ -723,10 +723,10 @@ pub fn open_position(
     require!(!limits.paused, Fault::Paused);
     let entry = tradable_market(markets, req.market)?;
     let price = quote.price;
-    // A position is opened with USDC or with USDP and holds a USD value. A
-    // USDC margin stays the trader's until the close; USDP shares worth the
+    // A position is opened with USDC or with USDPR and holds a USD value. A
+    // USDC margin stays the trader's until the close; USDPR shares worth the
     // margin are retired while the position is open.
-    require!(req.collateral <= USDP, Fault::Collateral);
+    require!(req.collateral <= USDPR, Fault::Collateral);
     if entry.flags & MARKET_SESSION != 0 {
         check_live(trader, req.market, price, now)?;
     }
@@ -741,8 +741,8 @@ pub fn open_position(
     let max_leverage = effective_max_leverage(limits.max_leverage, entry.max_leverage);
     require!(req.leverage >= 1 && req.leverage <= max_leverage, Fault::Leverage);
     check_precision(quote.raw, req.leverage)?;
-    // USDP is held as shares: the margin takes the shares that cover it.
-    let taken = if req.collateral == USDP { to_shares_up(req.margin, pool.usdp_index)? } else { req.margin };
+    // USDPR is held as shares: the margin takes the shares that cover it.
+    let taken = if req.collateral == USDPR { to_shares_up(req.margin, pool.usdp_index)? } else { req.margin };
     require!(*available_mut(trader, req.collateral) >= taken, Fault::Funds);
     let index = trader.slots.iter().position(|s| s.state == SLOT_FREE).ok_or(Fault::NoSlot)?;
 
@@ -760,7 +760,7 @@ pub fn open_position(
     // All checks passed; mutate.
     settle_dividends(trader, pool.usdp_index);
     *available_mut(trader, req.collateral) -= taken;
-    if req.collateral == USDP {
+    if req.collateral == USDPR {
         // Retired while the position holds their value.
         pool.usdp_shares = pool.usdp_shares.saturating_sub(taken);
         pool.usdp_locked = pool.usdp_locked.saturating_add(req.margin);
@@ -804,7 +804,7 @@ pub struct Closed {
     pub record: TradeRecord,
     /// The profit (0 for a loss).
     pub profit: u64,
-    /// USDP shares the close paid.
+    /// USDPR shares the close paid.
     pub shares: u64,
     /// Lazer id of the slot's registry entry.
     pub lazer_id: u32,
@@ -834,7 +834,7 @@ fn outcome(slot: &Slot, price: u64, reason: u8) -> Result<Outcome> {
 
 /// Closes a slot at `price`.
 /// Exits are never blocked by caps, pause or delisting. Open interest comes off
-/// the slot's registry entry. Every close pays in USDP, whatever the result
+/// the slot's registry entry. Every close pays in USDPR, whatever the result
 /// and whatever the position was opened with: what is left of the margin
 /// after a loss, or the margin plus the profit, is minted to the trader at the
 /// pool's current index. The pool takes the result in the same step
@@ -935,30 +935,30 @@ pub fn crank_seed(trader: &Pubkey, generation: u32) -> [u8; 32] {
 // =====================================================================
 //
 // The pool's books live in the shared ledger, on the rollup, next to the
-// trades: its USDC, every USDP share, the index, the split buckets and the
+// trades: its USDC, every USDPR share, the index, the split buckets and the
 // redemption queue. A result and everything it does to the pool happen in one
 // instruction, so nobody can act on a result before the pool has it. Solana
-// holds the real USDC and the real USDP token and moves them only when a
+// holds the real USDC and the real USDPR token and moves them only when a
 // trader deposits or withdraws.
 //
-// USDP exists as shares. One share is worth `usdp_index / SCALE` USDC, and
+// USDPR exists as shares. One share is worth `usdp_index / SCALE` USDC, and
 // below a "value" is USD atoms.
 //
 //   - provide: USDC from the trading balance joins the pool, the same value
-//     of USDP is minted;
-//   - a position holds a USD value. Opened with USDP, shares worth the margin
+//     of USDPR is minted;
+//   - a position holds a USD value. Opened with USDPR, shares worth the margin
 //     are retired while it is open; opened with USDC, the USDC stays the
 //     trader's until the close;
-//   - every close pays in USDP: what is left of the margin after a loss, or
+//   - every close pays in USDPR: what is left of the margin after a loss, or
 //     margin plus profit. A USDC margin joins the pool in the same step;
 //   - a loss goes through the production split: the pool keeps its part, the
 //     buckets take theirs, and the rewards part raises the index at once, so
-//     every USDP is worth more wherever it is held;
-//   - redeem: USDP is burned and its value is owed in USDC, first in, first
+//     every USDPR is worth more wherever it is held;
+//   - redeem: USDPR is burned and its value is owed in USDC, first in, first
 //     out, paid as the pool has it. `debt` is everything still owed.
 //
-// Nothing guarantees the pool holds a USDC for every USDP: a profit is paid in
-// new USDP. That is when the queue forms.
+// Nothing guarantees the pool holds a USDC for every USDPR: a profit is paid in
+// new USDPR. That is when the queue forms.
 
 /// USDC worth of `shares` at `index`, rounded down.
 pub fn to_value(shares: u64, index: u64) -> Result<u64> {
@@ -977,7 +977,7 @@ pub fn to_shares_up(value: u64, index: u64) -> Result<u64> {
     u64::try_from((value as u128 * SCALE).div_ceil(index as u128)).map_err(|_| error!(Fault::Arithmetic))
 }
 
-/// What `shares` of USDP are paid when the index rises from `from` to `to`:
+/// What `shares` of USDPR are paid when the index rises from `from` to `to`:
 /// `pool_reward` raises it by the dividend per share. Rounded down.
 pub fn dividend(shares: u64, from: u64, to: u64) -> u64 {
     if to <= from {
@@ -987,7 +987,7 @@ pub fn dividend(shares: u64, from: u64, to: u64) -> u64 {
 }
 
 /// Brings a trader's dividend record up to the pool's `index`: adds what its
-/// USDP has been paid since the record was last brought up. A dividend moves
+/// USDPR has been paid since the record was last brought up. A dividend moves
 /// nothing in the trader (the index rises and every share is worth more), so
 /// this is called before every change of `usdp_available`: each rise of the
 /// index is then counted on exactly the shares that were held through it.
@@ -1011,7 +1011,7 @@ pub fn settle_dividends(trader: &mut Trader, index: u64) {
     trader.dividend_index = index;
 }
 
-/// Mints USDP worth `value` to the trader. Returns the shares.
+/// Mints USDPR worth `value` to the trader. Returns the shares.
 fn pool_mint(pool: &mut Ledger, trader: &mut Trader, value: u64) -> Result<u64> {
     let shares = to_shares(value, pool.usdp_index)?;
     let held = add(trader.usdp_available, shares)?;
@@ -1023,8 +1023,8 @@ fn pool_mint(pool: &mut Ledger, trader: &mut Trader, value: u64) -> Result<u64> 
     Ok(shares)
 }
 
-/// A reward joins the pool and raises the index: every USDP is worth that
-/// much more. With nobody holding USDP it simply stays in the pool.
+/// A reward joins the pool and raises the index: every USDPR is worth that
+/// much more. With nobody holding USDPR it simply stays in the pool.
 fn pool_reward(pool: &mut Ledger, amount: u64) -> Result<()> {
     pool.pool_usdc = add(pool.pool_usdc, amount)?;
     if amount == 0 || pool.usdp_shares == 0 {
@@ -1038,10 +1038,10 @@ fn pool_reward(pool: &mut Ledger, amount: u64) -> Result<()> {
     Ok(())
 }
 
-/// The pool's USDC as basis points of the USDP in circulation (its worth in
+/// The pool's USDC as basis points of the USDPR in circulation (its worth in
 /// USDC: every share at the index, plus the value in positions opened with
-/// USDP). Zero while redemptions are queued: the pool is short then, whatever
-/// it holds. With no USDP at all, a pool that holds anything covers it fully.
+/// USDPR). Zero while redemptions are queued: the pool is short then, whatever
+/// it holds. With no USDPR at all, a pool that holds anything covers it fully.
 pub fn pool_cover(pool: &Ledger) -> Result<u64> {
     if pool.debt > 0 {
         return Ok(0);
@@ -1053,15 +1053,15 @@ pub fn pool_cover(pool: &Ledger) -> Result<u64> {
     Ok(u64::try_from(pool.pool_usdc as u128 * 10_000 / circulating as u128).unwrap_or(u64::MAX))
 }
 
-/// How a loss is shared, by how well the pool covers USDP (owner's rule,
+/// How a loss is shared, by how well the pool covers USDPR (owner's rule,
 /// 2026-12-04). `cover` is `pool_cover`. Returns (dividends, owner amount) in
 /// basis points of the loss; the rest grows the pool.
 ///
-/// - Dividends, paid to USDP holders at once, are the cover above 100%, point
+/// - Dividends, paid to USDPR holders at once, are the cover above 100%, point
 ///   for point: none at 100% or under, 3% at 103%, at most 50% from 150%.
 /// - The owner amount is 1% up to 110% cover and rises evenly to 5% at 150%.
 ///   `COSTS_PERCENT` of it becomes SOL for the platform's costs; the rest is
-///   paid to the owner in USDP.
+///   paid to the owner in USDPR.
 pub fn loss_shares(cover: u64) -> (u64, u64) {
     let dividends = cover.saturating_sub(10_000).min(5_000);
     let owner = 100 + cover.saturating_sub(11_000).min(4_000) / 10;
@@ -1072,7 +1072,7 @@ pub fn loss_shares(cover: u64) -> (u64, u64) {
 /// had before the close. The costs part of the owner amount goes to bucket 5
 /// (cumulative, brought to Solana and sold for SOL by the next save). All the
 /// rest returns to the pool: the dividends raise the index, the owner's part
-/// is paid in USDP minted to `owner_shares` (priced after the dividends, so
+/// is paid in USDPR minted to `owner_shares` (priced after the dividends, so
 /// it earns nothing from this loss), and what remains, with all rounding,
 /// grows the pool.
 pub fn pool_allocate(pool: &mut Ledger, received: u64, cover: u64) -> Result<()> {
@@ -1092,7 +1092,7 @@ pub fn pool_allocate(pool: &mut Ledger, received: u64, cover: u64) -> Result<()>
     Ok(())
 }
 
-/// Moves `shares` of the owner's USDP from the pool's books to a trading
+/// Moves `shares` of the owner's USDPR from the pool's books to a trading
 /// account.
 pub fn pool_claim_owner(pool: &mut Ledger, trader: &mut Trader, shares: u64) -> Result<()> {
     require!(shares > 0, Fault::Amount);
@@ -1105,20 +1105,20 @@ pub fn pool_claim_owner(pool: &mut Ledger, trader: &mut Trader, shares: u64) -> 
 }
 
 /// What a close does to the pool and to the trader's balances. `loss` and
-/// `profit` are the result (at most one is non-zero). Returns the USDP shares
+/// `profit` are the result (at most one is non-zero). Returns the USDPR shares
 /// paid.
 fn pool_close(pool: &mut Ledger, trader: &mut Trader, slot: &Slot, loss: u64, profit: u64) -> Result<u64> {
     // The split of a loss follows the pool as it stood before this close.
     let cover = pool_cover(pool)?;
-    if slot.collateral == USDP {
+    if slot.collateral == USDPR {
         pool.usdp_locked = sub(pool.usdp_locked, slot.margin)?;
     } else {
-        // The USDC margin joins the pool now, with the USDP the close pays.
+        // The USDC margin joins the pool now, with the USDPR the close pays.
         pool.pool_usdc = add(pool.pool_usdc, slot.margin)?;
         trader.usdc_swapped = add(trader.usdc_swapped, slot.margin)?;
     }
     if loss > 0 {
-        // The lost value never becomes USDP; the USDC behind it is split, as
+        // The lost value never becomes USDPR; the USDC behind it is split, as
         // far as the pool holds it, before the payout is priced, so a loser
         // earns nothing from their own loss.
         let backed = loss.min(pool.pool_usdc);
@@ -1130,7 +1130,7 @@ fn pool_close(pool: &mut Ledger, trader: &mut Trader, slot: &Slot, loss: u64, pr
     pool_mint(pool, trader, add(slot.margin - loss, profit)?)
 }
 
-/// USDC from the trading balance joins the pool; the same value of USDP is
+/// USDC from the trading balance joins the pool; the same value of USDPR is
 /// minted. Returns the shares.
 pub fn pool_provide(pool: &mut Ledger, trader: &mut Trader, amount: u64) -> Result<u64> {
     require!(amount > 0, Fault::Amount);
@@ -1142,8 +1142,8 @@ pub fn pool_provide(pool: &mut Ledger, trader: &mut Trader, amount: u64) -> Resu
     pool_mint(pool, trader, amount)
 }
 
-/// Owner's rule: a trader holds one balance, USDP. USDC they bring in becomes
-/// USDP at the pool's value as soon as an instruction that holds the pool
+/// Owner's rule: a trader holds one balance, USDPR. USDC they bring in becomes
+/// USDPR at the pool's value as soon as an instruction that holds the pool
 /// touches them. This turns the deposits not turned yet, as far as that USDC
 /// is still in the balance, and marks every deposit so far as handled, so
 /// USDC that arrives later from a redemption (on its way to the wallet) is
@@ -1161,7 +1161,7 @@ pub fn pool_flip_deposits(pool: &mut Ledger, trader: &mut Trader) -> Result<u64>
     Ok(amount)
 }
 
-/// Burns `shares` of the trader's USDP. Their worth is owed in USDC and joins
+/// Burns `shares` of the trader's USDPR. Their worth is owed in USDC and joins
 /// the queue; it is paid into the USDC balance at once when the pool holds it
 /// and nobody is ahead. Returns (value owed, USDC paid now).
 pub fn pool_redeem(pool: &mut Ledger, trader: &mut Trader, shares: u64) -> Result<(u64, u64)> {
@@ -1221,14 +1221,14 @@ pub fn pool_pay_queue(pool: &mut Ledger, trader: &mut Trader) -> Result<u64> {
 //
 // Base no longer settles results: they are final on the rollup. A committed
 // Trader tells base only what left the trading account for the wallet, as two
-// cumulative counters: USDC, and USDP in shares.
+// cumulative counters: USDC, and USDPR in shares.
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ApplyOutcome {
     /// USDC withdrawal this snapshot recorded, and USDC to send now.
     pub usdc_withdrawn: u64,
     pub usdc_paid: u64,
-    /// USDP withdrawal this snapshot recorded, and shares to mint now.
+    /// USDPR withdrawal this snapshot recorded, and shares to mint now.
     pub usdp_withdrawn: u64,
     pub usdp_minted: u64,
 }
@@ -1291,7 +1291,7 @@ fn synced_mut(config: &mut Config, bucket: usize) -> &mut u64 {
 
 /// What a save brings over from the pool: the bucket amounts that are new
 /// since the last one move out of the books' USDC into `Config.pending`, and
-/// the mirrors (the pool's USDC, every USDP share, the index) are refreshed.
+/// the mirrors (the pool's USDC, every USDPR share, the index) are refreshed.
 /// Idempotent: the ledger's bucket totals are cumulative. Returns the USDC
 /// moved to the buckets.
 pub fn sync_pool(config: &mut Config, ledger: &Ledger) -> Result<u64> {
@@ -1402,7 +1402,7 @@ pub fn ledger_record(ledger: &mut Ledger, trader: &Trader, lost: u64, now: i64) 
         generation: trader.custody_generation,
         usdc: trader.usdc_available.saturating_add(margin(USDC)),
         usdp_shares: trader.usdp_available,
-        usdp_locked: margin(USDP),
+        usdp_locked: margin(USDPR),
         usdc_queued: trader.usdc_queued,
     };
     ledger.flags[i] = 2;

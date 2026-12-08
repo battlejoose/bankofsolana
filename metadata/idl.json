@@ -291,9 +291,9 @@
     {
       "name": "claim_owner",
       "docs": [
-        "ER, admin. Moves `shares` of the owner's USDP (minted by losses and",
+        "ER, admin. Moves `shares` of the owner's USDPR (minted by losses and",
         "held in the pool's books, where they earn) to a trading account, from",
-        "where they are redeemed or withdrawn like any USDP."
+        "where they are redeemed or withdrawn like any USDPR."
       ],
       "discriminator": [
         121,
@@ -536,7 +536,7 @@
         {
           "name": "ledger",
           "docs": [
-            "and leaves as USDP with the cash-out; address, owner and layout are",
+            "and leaves as USDPR with the cash-out; address, owner and layout are",
             "checked."
           ],
           "writable": true,
@@ -1900,7 +1900,7 @@
         {
           "name": "owner_usdc",
           "docs": [
-            "touched by a USDP deposit."
+            "touched by a USDPR deposit."
           ],
           "writable": true
         },
@@ -2117,7 +2117,7 @@
       "name": "fund_courier",
       "docs": [
         "ER, owner. Pays for the courier that is about to be sent. With",
-        "`collateral` USDC (0) or USDP (1) the trader swaps that currency for",
+        "`collateral` USDC (0) or USDPR (1) the trader swaps that currency for",
         "what the courier's commit costs, from the platform's SOL on the rollup",
         "(the fee swap, for a courier); otherwise, or when the swap cannot be",
         "made, the trading account's own SOL pays. Does nothing (and succeeds)",
@@ -2485,7 +2485,7 @@
     {
       "name": "init_usdp",
       "docs": [
-        "Admin, once: creates the USDP mint and starts its index at one to one."
+        "Admin, once: creates the USDPR mint and starts its index at one to one."
       ],
       "discriminator": [
         192,
@@ -2654,6 +2654,84 @@
               "name": "InitParams"
             }
           }
+        }
+      ]
+    },
+    {
+      "name": "name_token",
+      "docs": [
+        "Admin, once: gives USDPR its name, its symbol and the address of its",
+        "description and picture, as a Metaplex metadata record. Only a mint's",
+        "authority can create that record, and USDPR's is the config PDA, so the",
+        "program signs for it. The admin pays for the record and is the one who",
+        "can change it afterwards (directly with Metaplex, without this program).",
+        "Nothing else about the token changes."
+      ],
+      "discriminator": [
+        245,
+        208,
+        228,
+        152,
+        229,
+        254,
+        244,
+        201
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "docs": [
+            "Pays for the record and becomes its update authority."
+          ],
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "address": "DVEsCASvGThn12TsJhbR3tKNCw6pi64Htfos5Vxc7SiA"
+        },
+        {
+          "name": "usdp_mint",
+          "writable": true,
+          "address": "F2wxssLqsvoEDPk9RG7gds2UQn8jbjLHAZwe9vySxrBn"
+        },
+        {
+          "name": "metadata",
+          "writable": true,
+          "address": "3fKCNjGE6ituSFRx49ZqUaS4v6dVf62G7SrkUsHGHZHF"
+        },
+        {
+          "name": "token_metadata",
+          "address": "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s"
+        },
+        {
+          "name": "token_2022",
+          "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "instructions",
+          "address": "Sysvar1nstructions1111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "symbol",
+          "type": "string"
+        },
+        {
+          "name": "uri",
+          "type": "string"
         }
       ]
     },
@@ -2977,7 +3055,7 @@
       "name": "provide",
       "docs": [
         "Rollup only: the result waits on the rollup balance until the next settlement.",
-        "ER. Turns USDC from the trading balance into USDP at the pool's",
+        "ER. Turns USDC from the trading balance into USDPR at the pool's",
         "current value: the USDC joins the pool."
       ],
       "discriminator": [
@@ -3062,7 +3140,7 @@
     {
       "name": "redeem",
       "docs": [
-        "ER. Burns `shares` of USDP from the trading balance. Their worth in",
+        "ER. Burns `shares` of USDPR from the trading balance. Their worth in",
         "USDC comes back to the USDC balance from the pool, at once when it",
         "holds it and nobody is ahead, otherwise first in, first out."
       ],
@@ -3777,7 +3855,7 @@
     {
       "name": "swap_fee",
       "docs": [
-        "ER. Before a withdrawal: the trader swaps USDC (0) or USDP (1) for the",
+        "ER. Before a withdrawal: the trader swaps USDC (0) or USDPR (1) for the",
         "SOL that withdrawal's commit costs, from the platform's SOL on the",
         "rollup, at the SOL feed's price plus a margin. Their account's own SOL",
         "then pays the commit and is left where it was. Does nothing (and",
@@ -4898,7 +4976,7 @@
           {
             "name": "usdp_withdrawn",
             "docs": [
-              "USDP withdrawal this snapshot recorded, shares minted to the owner's",
+              "USDPR withdrawal this snapshot recorded, shares minted to the owner's",
               "wallet now and shares still waiting to be minted."
             ],
             "type": "u64"
@@ -5152,7 +5230,7 @@
           {
             "name": "pending",
             "docs": [
-              "Production split buckets: 0 unused (rewards raise the USDP index on",
+              "Production split buckets: 0 unused (rewards raise the USDPR index on",
               "the rollup), 1 operations, 2 perps_burn, 3 sdice_rewards,",
               "4 sdice_burn, 5 gas. All held as USDC."
             ],
@@ -5166,7 +5244,7 @@
           {
             "name": "usdp_shares",
             "docs": [
-              "Mirrors of the ledger as of the last save: every USDP share (wallets",
+              "Mirrors of the ledger as of the last save: every USDPR share (wallets",
               "and trading accounts) and what one share is worth in USDC times",
               "`SCALE`. The mint shows the index as its multiplier."
             ],
@@ -5368,7 +5446,7 @@
           {
             "name": "usdp_deposited",
             "docs": [
-              "USDP deposited from the wallet, ever, in shares."
+              "USDPR deposited from the wallet, ever, in shares."
             ],
             "type": "u64"
           },
@@ -5396,7 +5474,7 @@
             "name": "applied_usdc_withdrawn",
             "docs": [
               "Cumulative withdrawals last applied from the committed Trader: USDC,",
-              "and USDP in shares."
+              "and USDPR in shares."
             ],
             "type": "u64"
           },
@@ -5460,7 +5538,7 @@
           {
             "name": "usdp_due",
             "docs": [
-              "Applied USDP withdrawals (shares) not yet minted to the owner's wallet."
+              "Applied USDPR withdrawals (shares) not yet minted to the owner's wallet."
             ],
             "type": "u64"
           },
@@ -5502,7 +5580,7 @@
     {
       "name": "FeeSwapped",
       "docs": [
-        "`swap_fee`: the trader paid `paid` (USDC atoms, or USDP shares) worth `usd`",
+        "`swap_fee`: the trader paid `paid` (USDC atoms, or USDPR shares) worth `usd`",
         "for `lamports` of SOL from the platform's SOL on the rollup."
       ],
       "type": {
@@ -5653,14 +5731,14 @@
           {
             "name": "pool_usdc",
             "docs": [
-              "The pool: USDC that backs USDP."
+              "The pool: USDC that backs USDPR."
             ],
             "type": "u64"
           },
           {
             "name": "usdp_shares",
             "docs": [
-              "Every USDP share: trading accounts and wallets."
+              "Every USDPR share: trading accounts and wallets."
             ],
             "type": "u64"
           },
@@ -5675,7 +5753,7 @@
           {
             "name": "usdp_locked",
             "docs": [
-              "USD value held by open positions that were opened with USDP (their",
+              "USD value held by open positions that were opened with USDPR (their",
               "shares are retired while the position is open)."
             ],
             "type": "u64"
@@ -5777,9 +5855,9 @@
           {
             "name": "owner_shares",
             "docs": [
-              "USDP shares minted for the owner amount of losses that `claim_owner` has",
+              "USDPR shares minted for the owner amount of losses that `claim_owner` has",
               "not moved to a trading account yet. They are part of `usdp_shares` and",
-              "earn like any USDP."
+              "earn like any USDPR."
             ],
             "type": "u64"
           },
@@ -5845,14 +5923,14 @@
           {
             "name": "usdp_shares",
             "docs": [
-              "USDP shares held."
+              "USDPR shares held."
             ],
             "type": "u64"
           },
           {
             "name": "usdp_locked",
             "docs": [
-              "USD value in open positions that were opened with USDP."
+              "USD value in open positions that were opened with USDPR."
             ],
             "type": "u64"
           },
@@ -6063,7 +6141,7 @@
     {
       "name": "OwnerPaid",
       "docs": [
-        "`claim_owner` moved owner USDP from the pool's books to a trading account."
+        "`claim_owner` moved owner USDPR from the pool's books to a trading account."
       ],
       "type": {
         "kind": "struct",
@@ -6131,7 +6209,7 @@
           {
             "name": "shares",
             "docs": [
-              "USDP shares minted."
+              "USDPR shares minted."
             ],
             "type": "u64"
           },
@@ -6154,7 +6232,7 @@
           {
             "name": "shares",
             "docs": [
-              "USDP shares burned and the USDC they are worth."
+              "USDPR shares burned and the USDC they are worth."
             ],
             "type": "u64"
           },
@@ -6564,11 +6642,11 @@
           {
             "name": "dividends",
             "docs": [
-              "Dividends paid on this account's USDP, cumulative, in USD atoms,",
+              "Dividends paid on this account's USDPR, cumulative, in USD atoms,",
               "counted up to `dividend_index` (`logic::settle_dividends`). The pool",
-              "pays a dividend by raising the USDP index, so nothing moves in this",
+              "pays a dividend by raising the USDPR index, so nothing moves in this",
               "account when one is paid: this is the record of it. (These bytes were",
-              "`usdc_lost`, unused since the USDP model.)"
+              "`usdc_lost`, unused since the USDPR model.)"
             ],
             "type": "u64"
           },
@@ -6687,7 +6765,7 @@
           {
             "name": "usdc_provided",
             "docs": [
-              "USDC turned into USDP with `provide`, USDC the redemption queue has",
+              "USDC turned into USDPR with `provide`, USDC the redemption queue has",
               "paid back, and USDC it still owes (all cumulative but the last)."
             ],
             "type": "u64"
@@ -6712,7 +6790,7 @@
             "name": "usdc_flipped",
             "docs": [
               "How much of the deposited USDC (`usdc_credited`, cumulative) has been",
-              "turned into USDP. Deposits are credited wherever the trader is touched",
+              "turned into USDPR. Deposits are credited wherever the trader is touched",
               "and turned at the next instruction that holds the pool."
             ],
             "type": "u64"
@@ -6745,7 +6823,7 @@
           {
             "name": "dividend_index",
             "docs": [
-              "The USDP index `dividends` is counted up to. Brought to the pool's",
+              "The USDPR index `dividends` is counted up to. Brought to the pool's",
               "index before every change of `usdp_available`. Anything outside",
               "`SCALE..=index` (0 in a new account, or the bytes of the claim id that",
               "used to be here) means the record has not started."

@@ -121,10 +121,10 @@ pub const QUEUE_LEN: usize = 32;
 pub const SAVE_LOSS_LAMPORTS: u64 = 2_000_000_000;
 /// Share of the owner amount of a loss (`logic::loss_shares`, 1% to 5% of it)
 /// that is set aside as USDC (bucket 5) and sold for SOL at the next save, to
-/// pay what the platform spends in SOL. The rest is the owner's, paid in USDP.
+/// pay what the platform spends in SOL. The rest is the owner's, paid in USDPR.
 pub const COSTS_PERCENT: u64 = 10;
 /// Share of that SOL sent to the save-fee reservoir: all of it. The operator's
-/// wallet is paid in USDP, not SOL.
+/// wallet is paid in USDPR, not SOL.
 pub const RESERVOIR_PERCENT: u64 = 100;
 /// The save-fee reservoir: a system-owned PDA holding SOL on Solana. Every
 /// conversion pays its share here; `fill_ledger` moves it into the ledger's
@@ -252,7 +252,7 @@ pub const SETTLE_COST: u64 = LIVE_COMMIT_FEE + ACTION_FEE;
 pub const CLOSE_ACTION_CU: u32 = 100_000;
 /// MagicBlock's price of that action, at the rate of `ACTION_FEE` (5,000 lamports).
 pub const CLOSE_ACTION_FEE: u64 = CLOSE_ACTION_CU as u64 * 50_000 / 1_000_000;
-/// The least a `withdraw` takes out, in USD: 1 USDC, or USDP worth 1 USDC
+/// The least a `withdraw` takes out, in USD: 1 USDC, or USDPR worth 1 USDC
 /// (owner's rule). A withdrawal of at least this much can always pay for the
 /// fee swap in front of it, which costs a few cents at most. `withdraw_all`
 /// and closing the account are exempt, so a smaller remainder is never stuck.
@@ -293,15 +293,22 @@ pub const POOL_POSITION_MULTIPLE: u64 = 10;
 pub const SETTLE_LAYOUT: u64 = 0x5041_5045_5241_4331;
 
 pub const USDC: u8 = 0;
-pub const USDP: u8 = 1;
-/// The USDP mint: a Token-2022 mint with the scaled-UI-amount extension, owned
+pub const USDPR: u8 = 1;
+/// The USDPR mint: a Token-2022 mint with the scaled-UI-amount extension, owned
 /// by the config PDA. Raw amounts are shares; the mint's multiplier is
 /// `Config.usdp_index / SCALE`, so every balance shows its USDC worth.
-pub const USDP_MINT: Pubkey = pda(&[b"usdp"], &ID);
-pub const USDP_DECIMALS: u8 = 6;
+pub const USDPR_MINT: Pubkey = pda(&[b"usdp"], &ID);
+pub const USDPR_DECIMALS: u8 = 6;
 /// Mint (165 padded) + account type (1) + one extension (4 + 56).
-pub const USDP_MINT_SPACE: usize = 226;
+pub const USDPR_MINT_SPACE: usize = 226;
 pub const TOKEN_2022: Pubkey = pubkey!("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
+/// Metaplex's Token Metadata program: where wallets and explorers read a
+/// token's name, symbol and picture.
+pub const TOKEN_METADATA: Pubkey = pubkey!("metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s");
+/// The USDPR mint's record there (`["metadata", TOKEN_METADATA, mint]`),
+/// created by `name_token`.
+pub const USDPR_METADATA: Pubkey =
+    pda(&[b"metadata", TOKEN_METADATA.as_array(), USDPR_MINT.as_array()], &TOKEN_METADATA);
 
 pub const SLOT_FREE: u8 = 0;
 pub const SLOT_OPEN: u8 = 1;
@@ -408,9 +415,19 @@ pub mod paperacid {
         base::handle_close_trader(ctx)
     }
 
-    /// Admin, once: creates the USDP mint and starts its index at one to one.
+    /// Admin, once: creates the USDPR mint and starts its index at one to one.
     pub fn init_usdp(ctx: Context<InitUsdp>) -> Result<()> {
         base::handle_init_usdp(ctx)
+    }
+
+    /// Admin, once: gives USDPR its name, its symbol and the address of its
+    /// description and picture, as a Metaplex metadata record. Only a mint's
+    /// authority can create that record, and USDPR's is the config PDA, so the
+    /// program signs for it. The admin pays for the record and is the one who
+    /// can change it afterwards (directly with Metaplex, without this program).
+    /// Nothing else about the token changes.
+    pub fn name_token(ctx: Context<NameToken>, name: String, symbol: String, uri: String) -> Result<()> {
+        base::handle_name_token(ctx, name, symbol, uri)
     }
 
     /// Devnet only: mints test USDC to the caller.
@@ -480,13 +497,13 @@ pub mod paperacid {
     }
 
     /// Rollup only: the result waits on the rollup balance until the next settlement.
-    /// ER. Turns USDC from the trading balance into USDP at the pool's
+    /// ER. Turns USDC from the trading balance into USDPR at the pool's
     /// current value: the USDC joins the pool.
     pub fn provide(ctx: Context<PoolAction>, amount: u64) -> Result<()> {
         er::handle_provide(ctx, amount)
     }
 
-    /// ER. Burns `shares` of USDP from the trading balance. Their worth in
+    /// ER. Burns `shares` of USDPR from the trading balance. Their worth in
     /// USDC comes back to the USDC balance from the pool, at once when it
     /// holds it and nobody is ahead, otherwise first in, first out.
     pub fn redeem(ctx: Context<PoolAction>, shares: u64) -> Result<()> {
@@ -503,14 +520,14 @@ pub mod paperacid {
         er::handle_sell_sol(ctx, lamports, min_usd)
     }
 
-    /// ER, admin. Moves `shares` of the owner's USDP (minted by losses and
+    /// ER, admin. Moves `shares` of the owner's USDPR (minted by losses and
     /// held in the pool's books, where they earn) to a trading account, from
-    /// where they are redeemed or withdrawn like any USDP.
+    /// where they are redeemed or withdrawn like any USDPR.
     pub fn claim_owner(ctx: Context<ClaimOwner>, shares: u64) -> Result<()> {
         er::handle_claim_owner(ctx, shares)
     }
 
-    /// ER. Before a withdrawal: the trader swaps USDC (0) or USDP (1) for the
+    /// ER. Before a withdrawal: the trader swaps USDC (0) or USDPR (1) for the
     /// SOL that withdrawal's commit costs, from the platform's SOL on the
     /// rollup, at the SOL feed's price plus a margin. Their account's own SOL
     /// then pays the commit and is left where it was. Does nothing (and
@@ -543,7 +560,7 @@ pub mod paperacid {
     }
 
     /// ER, owner. Pays for the courier that is about to be sent. With
-    /// `collateral` USDC (0) or USDP (1) the trader swaps that currency for
+    /// `collateral` USDC (0) or USDPR (1) the trader swaps that currency for
     /// what the courier's commit costs, from the platform's SOL on the rollup
     /// (the fee swap, for a courier); otherwise, or when the swap cannot be
     /// made, the trading account's own SOL pays. Does nothing (and succeeds)

@@ -9,16 +9,16 @@ The on-chain program behind [bankofsolana.xyz](https://bankofsolana.xyz): perpet
 | | |
 | --- | --- |
 | Program | [`F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1`](https://solscan.io/account/F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1) on Solana mainnet |
-| Deployed | slot 478597244, December 7, 2026 |
-| Executable | 802,432 bytes, SHA-256 `1877fb766775f0a7e36a21bdb3de4cd721d7a046ac125364d1af0c4f642b68f1` |
-| Hash compared by `solana-verify` | `e7677b7bf22bd2356543e03ccd06cd4d9f0f32d4073b214fb95b4bfdc37b3bfa` (trailing zero padding removed) |
-| Pool token (USDP) | [`F2wxssLqsvoEDPk9RG7gds2UQn8jbjLHAZwe9vySxrBn`](https://solscan.io/token/F2wxssLqsvoEDPk9RG7gds2UQn8jbjLHAZwe9vySxrBn), Token-2022, minted and burned only by the program |
+| Deployed | slot 478597244, December 7, 2026; upgraded once since (see [History](#history)) |
+| Executable | 814,400 bytes, SHA-256 `e2b68430a32f9306dd4e44d76564d20ea479f61670cf81bcf82380f6a947e574` |
+| Hash compared by `solana-verify` | `ddf8543290fafc0bc46d75828086111bb57bd77b43dd6c91d4cd829e66fd2f3c` (trailing zero padding removed) |
+| Pool token (USDPR) | [`F2wxssLqsvoEDPk9RG7gds2UQn8jbjLHAZwe9vySxrBn`](https://solscan.io/token/F2wxssLqsvoEDPk9RG7gds2UQn8jbjLHAZwe9vySxrBn), Token-2022, minted and burned only by the program. Its name, symbol and picture are a Metaplex record at [`3fKCNjGE6ituSFRx49ZqUaS4v6dVf62G7SrkUsHGHZHF`](https://solscan.io/account/3fKCNjGE6ituSFRx49ZqUaS4v6dVf62G7SrkUsHGHZHF) |
 | Verified build | [Verified](https://verify.osec.io/status/F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1) against commit [`d9efb4a`](https://github.com/battlejoose/bankofsolana/tree/d9efb4ae03ea6b2850930a48ceb6448e0873b281) of this repository |
 | Public IDL | [`metadata/idl.onchain.json`](metadata/idl.onchain.json) is published on chain; [`metadata/idl.json`](metadata/idl.json) is the same IDL with its doc comments |
 
 ## What is here
 
-- `programs/paperacid`: the program. `paperacid` is the crate's working name.
+- `programs/paperacid`: the program. `paperacid` is the crate's working name, and `usdp` its working name for the pool token, USDPR.
 - `programs/acidpump-er`: a library the program links for fixed-point math, fee and oracle constants. Its own entrypoint is not part of this build and its tests are not included.
 - `deployments/acidpump-mainnet-test.json`: read by that library's build script. None of its text ends up in the executable.
 - `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`: the workspace, the exact dependency versions and the optimization level of the deployed build.
@@ -44,6 +44,13 @@ solana-verify build "$PWD" --library-name paperacid --arch v3 \
 The `mainnet` feature selects the mainnet program address, MagicBlock's US validator and Circle's USDC, and leaves the devnet-only instructions out of the program.
 
 A reproduced build shows that this source is what runs on chain. It is not a security audit.
+
+## History
+
+| | Source | Executable SHA-256 | What changed |
+| --- | --- | --- | --- |
+| 1 | commit [`d9efb4a`](https://github.com/battlejoose/bankofsolana/tree/d9efb4ae03ea6b2850930a48ceb6448e0873b281) | `1877fb766775f0a7e36a21bdb3de4cd721d7a046ac125364d1af0c4f642b68f1` | The program as first deployed (slot 478597244). |
+| 2 | this commit | `e2b68430a32f9306dd4e44d76564d20ea479f61670cf81bcf82380f6a947e574` | One instruction added, `name_token`: the admin gives the pool token its name (Perpetual Reserve of Solana), its symbol (USDPR) and the address of its picture, as a Metaplex metadata record. Only a mint's authority can create that record and the mint's authority is the program, so the program has to sign for it. Nothing else in the executable's behaviour changes: no account layout, no other instruction, no limit. In the source the token is now called USDPR throughout; lower-case `usdp` names (account fields, the mint's address seed) are unchanged because they are part of what is already on chain. |
 
 ## Verification record
 

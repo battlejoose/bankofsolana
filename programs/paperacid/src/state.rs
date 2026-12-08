@@ -25,11 +25,11 @@ pub struct Config {
     pub synced_operations: u64,
     pub synced_burn: u64,
     pub synced_sdice_rewards: u64,
-    /// Production split buckets: 0 unused (rewards raise the USDP index on
+    /// Production split buckets: 0 unused (rewards raise the USDPR index on
     /// the rollup), 1 operations, 2 perps_burn, 3 sdice_rewards,
     /// 4 sdice_burn, 5 gas. All held as USDC.
     pub pending: [u64; 6],
-    /// Mirrors of the ledger as of the last save: every USDP share (wallets
+    /// Mirrors of the ledger as of the last save: every USDPR share (wallets
     /// and trading accounts) and what one share is worth in USDC times
     /// `SCALE`. The mint shows the index as its multiplier.
     pub usdp_shares: u128,
@@ -75,7 +75,7 @@ pub struct Custody {
     pub owner: Pubkey,
     /// USDC deposited, ever. The rollup credits what is new.
     pub usdc_deposited: u64,
-    /// USDP deposited from the wallet, ever, in shares.
+    /// USDPR deposited from the wallet, ever, in shares.
     pub usdp_deposited: u64,
     /// What a trader closed over this custody had been credited with, so a
     /// new trader is credited only what came after.
@@ -84,7 +84,7 @@ pub struct Custody {
     pub reserved_0: u64,
     pub reserved_1: u64,
     /// Cumulative withdrawals last applied from the committed Trader: USDC,
-    /// and USDP in shares.
+    /// and USDPR in shares.
     pub applied_usdc_withdrawn: u64,
     pub applied_usdp_withdrawn: u64,
     pub reserved_2: u64,
@@ -100,7 +100,7 @@ pub struct Custody {
     pub reserved_a: u128,
     pub reserved_b: u128,
     pub reserved_c: u128,
-    /// Applied USDP withdrawals (shares) not yet minted to the owner's wallet.
+    /// Applied USDPR withdrawals (shares) not yet minted to the owner's wallet.
     pub usdp_due: u64,
     pub reserved_d: u64,
     pub reserved_5: u64,
@@ -117,9 +117,9 @@ pub struct LedgerEntry {
     pub generation: u64,
     /// USDC: the free balance plus the margins of open USDC positions.
     pub usdc: u64,
-    /// USDP shares held.
+    /// USDPR shares held.
     pub usdp_shares: u64,
-    /// USD value in open positions that were opened with USDP.
+    /// USD value in open positions that were opened with USDPR.
     pub usdp_locked: u64,
     /// USDC still owed by the redemption queue.
     pub usdc_queued: u64,
@@ -148,14 +148,14 @@ pub struct Ledger {
     pub saved_at: i64,
     pub saves: u64,
 
-    /// The pool: USDC that backs USDP.
+    /// The pool: USDC that backs USDPR.
     pub pool_usdc: u64,
-    /// Every USDP share: trading accounts and wallets.
+    /// Every USDPR share: trading accounts and wallets.
     pub usdp_shares: u64,
     /// What one share is worth in USDC, times `SCALE`. Starts at `SCALE` and
     /// only rises: the rewards share of every loss raises it at once.
     pub usdp_index: u64,
-    /// USD value held by open positions that were opened with USDP (their
+    /// USD value held by open positions that were opened with USDPR (their
     /// shares are retired while the position is open).
     pub usdp_locked: u64,
     /// USDC owed to the redemption queue.
@@ -181,9 +181,9 @@ pub struct Ledger {
     pub sol_price: u64,
     /// Operations share (1% of losses) recorded since the last save.
     pub ops_usd: u64,
-    /// USDP shares minted for the owner amount of losses that `claim_owner` has
+    /// USDPR shares minted for the owner amount of losses that `claim_owner` has
     /// not moved to a trading account yet. They are part of `usdp_shares` and
-    /// earn like any USDP.
+    /// earn like any USDPR.
     pub owner_shares: u64,
     /// USDC set aside for the platform's SOL costs and not spent yet: the costs
     /// share of every loss and what fee swaps were paid. `sell_sol` pays for
@@ -240,11 +240,11 @@ pub struct Trader {
     pub usdp_credited: u64,
     pub usdc_available: u64,
     pub usdp_available: u64,
-    /// Dividends paid on this account's USDP, cumulative, in USD atoms,
+    /// Dividends paid on this account's USDPR, cumulative, in USD atoms,
     /// counted up to `dividend_index` (`logic::settle_dividends`). The pool
-    /// pays a dividend by raising the USDP index, so nothing moves in this
+    /// pays a dividend by raising the USDPR index, so nothing moves in this
     /// account when one is paid: this is the record of it. (These bytes were
-    /// `usdc_lost`, unused since the USDP model.)
+    /// `usdc_lost`, unused since the USDPR model.)
     pub dividends: u64,
     pub usdp_lost: u64,
     pub usdc_withdrawn: u64,
@@ -280,7 +280,7 @@ pub struct Trader {
     /// `Custody.legacy_last_claim_id` as of the last sync: the tag that ties
     /// this trader's ledger entry to one custody.
     pub custody_generation: u64,
-    /// USDC turned into USDP with `provide`, USDC the redemption queue has
+    /// USDC turned into USDPR with `provide`, USDC the redemption queue has
     /// paid back, and USDC it still owes (all cumulative but the last).
     pub usdc_provided: u64,
     pub usdc_redeemed: u64,
@@ -289,7 +289,7 @@ pub struct Trader {
     /// not spent yet: one swap per commit. Cleared when the account commits.
     pub fee_prepaid: u64,
     /// How much of the deposited USDC (`usdc_credited`, cumulative) has been
-    /// turned into USDP. Deposits are credited wherever the trader is touched
+    /// turned into USDPR. Deposits are credited wherever the trader is touched
     /// and turned at the next instruction that holds the pool.
     pub usdc_flipped: u64,
     /// When `courier_withdraw` last sent this trader's withdrawals to Solana
@@ -297,7 +297,7 @@ pub struct Trader {
     pub relayed_at: i64,
     pub slots: [Slot; 8],
     pub nonce: u64,
-    /// The USDP index `dividends` is counted up to. Brought to the pool's
+    /// The USDPR index `dividends` is counted up to. Brought to the pool's
     /// index before every change of `usdp_available`. Anything outside
     /// `SCALE..=index` (0 in a new account, or the bytes of the claim id that
     /// used to be here) means the record has not started.
@@ -562,14 +562,14 @@ pub struct Applied {
     pub usdc_withdrawn: u64,
     pub usdc_paid: u64,
     pub usdc_due: u64,
-    /// USDP withdrawal this snapshot recorded, shares minted to the owner's
+    /// USDPR withdrawal this snapshot recorded, shares minted to the owner's
     /// wallet now and shares still waiting to be minted.
     pub usdp_withdrawn: u64,
     pub usdp_minted: u64,
     pub usdp_due: u64,
 }
 
-/// `swap_fee`: the trader paid `paid` (USDC atoms, or USDP shares) worth `usd`
+/// `swap_fee`: the trader paid `paid` (USDC atoms, or USDPR shares) worth `usd`
 /// for `lamports` of SOL from the platform's SOL on the rollup.
 #[event]
 pub struct FeeSwapped {
@@ -580,7 +580,7 @@ pub struct FeeSwapped {
     pub lamports: u64,
 }
 
-/// `claim_owner` moved owner USDP from the pool's books to a trading account.
+/// `claim_owner` moved owner USDPR from the pool's books to a trading account.
 #[event]
 pub struct OwnerPaid {
     pub trader: Pubkey,
@@ -592,7 +592,7 @@ pub struct OwnerPaid {
 pub struct Provided {
     pub owner: Pubkey,
     pub usdc: u64,
-    /// USDP shares minted.
+    /// USDPR shares minted.
     pub shares: u64,
     pub usdp_index: u128,
 }
@@ -600,7 +600,7 @@ pub struct Provided {
 #[event]
 pub struct Redeemed {
     pub owner: Pubkey,
-    /// USDP shares burned and the USDC they are worth.
+    /// USDPR shares burned and the USDC they are worth.
     pub shares: u64,
     pub usdc: u64,
     /// USDC paid into the USDC balance now; the rest waits in the queue.

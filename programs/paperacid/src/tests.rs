@@ -43,7 +43,7 @@ fn q(price: u64) -> Quote {
 }
 
 /// A pool at one to one with USDC to spare, for tests that are not about the
-/// pool: there a USDP share is worth exactly one USDC atom.
+/// pool: there a USDPR share is worth exactly one USDC atom.
 fn spare_pool() -> Box<Ledger> {
     let mut p: Box<Ledger> = Box::new(bytemuck::Zeroable::zeroed());
     p.usdp_index = SCALE as u64;
@@ -110,7 +110,7 @@ fn margins_in_use(t: &Trader, collateral: u8) -> u64 {
 
 /// ER invariants at an index of one, where shares are atoms. USDC: free
 /// balance + margins in use + margins swapped at a close + provided +
-/// withdrawn == credited + redeemed. USDP: free balance + margins in use +
+/// withdrawn == credited + redeemed. USDPR: free balance + margins in use +
 /// lost + withdrawn == credited + swapped margins + provided + profits -
 /// redeemed.
 fn assert_er_invariant(t: &Trader) {
@@ -120,7 +120,7 @@ fn assert_er_invariant(t: &Trader) {
         "usdc"
     );
     assert_eq!(
-        t.usdp_available + margins_in_use(t, USDP) + t.usdp_lost + t.usdp_withdrawn + t.usdc_redeemed + t.usdc_queued,
+        t.usdp_available + margins_in_use(t, USDPR) + t.usdp_lost + t.usdp_withdrawn + t.usdc_redeemed + t.usdc_queued,
         t.usdp_credited + t.usdc_swapped + t.usdc_provided + t.usdp_won,
         "usdp"
     );
@@ -183,6 +183,13 @@ fn compile_time_addresses_match_runtime_derivation() {
     assert_eq!(MAGIC_FEE_VAULT, ephemeral_rollups_sdk::pda::magic_fee_vault_pda_from_validator(&VALIDATOR));
     assert_eq!(EPHEMERAL_VAULT, ephemeral_rollups_sdk::consts::EPHEMERAL_VAULT_ID);
     assert_eq!(HYDRA_ER.to_bytes(), hydra_api::ephemeral::ID.to_bytes());
+    // The pool token and the Metaplex record that names it.
+    assert_eq!(USDPR_MINT, find(&[b"usdp"]));
+    assert_eq!(TOKEN_METADATA.to_string(), "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s");
+    assert_eq!(
+        USDPR_METADATA,
+        Pubkey::find_program_address(&[b"metadata", TOKEN_METADATA.as_ref(), USDPR_MINT.as_ref()], &TOKEN_METADATA).0
+    );
 }
 
 #[test]
@@ -305,7 +312,7 @@ fn open_rejects_invalid_requests() {
     assert!(open(&mut trader(1_000 * USD, 0), &mut m, &l, &short_limit, px(100)).is_err(), "short below limit");
     assert!(open(&mut trader(1_000 * USD, 0), &mut m, &l, &short_limit, px(101)).is_ok());
 
-    // Only USDC and USDP are collateral: anything else is refused.
+    // Only USDC and USDPR are collateral: anything else is refused.
     let sol = OpenRequest { collateral: 2, margin: 100 * USD, ..usdc_request(true, 0, 2) };
     for sol_price in [None, Some(px(150))] {
         let mut t = trader(1_000 * USD, 10 * SOL_LAMPORTS);
@@ -383,16 +390,16 @@ fn slots_are_the_only_open_limit_and_winnings_can_be_staked_again() {
     assert_eq!(t.wins as usize, MAX_SLOTS);
     assert_er_invariant(&t);
 
-    // A win is spendable at once, as USDP: stake the margin and the profit again.
+    // A win is spendable at once, as USDPR: stake the margin and the profit again.
     let mut t = trader(100 * USD, 0);
     let i = open_px(&mut t, &mut m, &limits(), &usdc_request(true, 100, 10), px(100), None, 20).unwrap();
     assert_eq!(t.usdc_available, 0);
     let profit = finalize(&mut t, &mut b, &mut m, i, px(110), REASON_TAKE, None, 30).unwrap().profit;
     assert_eq!((t.usdc_available, t.usdp_available, t.usdp_won), (0, 100 * USD + profit, profit));
-    let stake_all = OpenRequest { margin: 100 * USD + profit, collateral: USDP, ..usdc_request(true, 0, 10) };
+    let stake_all = OpenRequest { margin: 100 * USD + profit, collateral: USDPR, ..usdc_request(true, 0, 10) };
     let j = open_px(&mut t, &mut m, &limits(), &stake_all, px(100), None, 40).unwrap();
     assert_eq!(t.usdp_available, 0);
-    // Losing it all burns exactly the USDP the win minted.
+    // Losing it all burns exactly the USDPR the win minted.
     finalize(&mut t, &mut b, &mut m, j, 1, REASON_LIQUIDATION, None, 41).unwrap();
     assert_eq!((t.usdp_lost, t.usdp_available), (100 * USD + profit, 0));
     assert_er_invariant(&t);
@@ -459,7 +466,7 @@ fn sync_credits_deposits_once() {
 fn withdrawal_moves_available_to_the_cumulative_counter() {
     let mut t = trader(100 * USD, SOL_LAMPORTS);
     record_withdrawal(&mut t, USDC, 40 * USD).unwrap();
-    record_withdrawal(&mut t, USDP, SOL_LAMPORTS).unwrap();
+    record_withdrawal(&mut t, USDPR, SOL_LAMPORTS).unwrap();
     assert_eq!((t.usdc_available, t.usdc_withdrawn, t.usdp_available, t.usdp_withdrawn), (60 * USD, 40 * USD, 0, SOL_LAMPORTS));
     assert!(record_withdrawal(&mut t, USDC, 61 * USD).is_err());
     assert!(record_withdrawal(&mut t, 2, 1).is_err());
@@ -549,14 +556,14 @@ fn leaders_sorted_deduped_and_bounded() {
 // The pool, on the rollup: closes, provide, redeem, the queue, the index
 // =====================================================================
 
-/// An empty pool with USDP at one to one.
+/// An empty pool with USDPR at one to one.
 fn empty_pool() -> Box<Ledger> {
     let mut p: Box<Ledger> = Box::new(bytemuck::Zeroable::zeroed());
     p.usdp_index = SCALE as u64;
     p
 }
 
-/// A pool where `usdp` USDP exists, backed by `usdc`.
+/// A pool where `usdp` USDPR exists, backed by `usdc`.
 fn pool_with(usdp: u64, usdc: u64) -> Box<Ledger> {
     let mut p = empty_pool();
     (p.usdp_shares, p.pool_usdc) = (usdp, usdc);
@@ -574,7 +581,7 @@ fn buckets(p: &Ledger) -> u64 {
 }
 
 /// Base world: a config and one custody that deposited `usdc` USDC and `usdp`
-/// USDP shares.
+/// USDPR shares.
 fn base_world(usdc: u64, usdp: u64) -> (Config, Custody) {
     let config = Config {
         custody_usdc: usdc,
@@ -593,13 +600,13 @@ fn usdc_vault(c: &Config) -> u64 {
 }
 
 fn usdp_request(long: bool, margin_usd: u64, leverage: u16) -> OpenRequest {
-    OpenRequest { collateral: USDP, ..usdc_request(long, margin_usd, leverage) }
+    OpenRequest { collateral: USDPR, ..usdc_request(long, margin_usd, leverage) }
 }
 
 #[test]
 fn every_close_pays_usdp_and_the_pool_takes_the_result_in_the_same_step() {
     let (mut t, mut b, mut m, l) = (trader(1_000 * USD, 500 * USD), book(), registry(), limits());
-    // 100,500 USDP exist, covered by 110,500 USDC; 500 of them are this trader's.
+    // 100,500 USDPR exist, covered by 110,500 USDC; 500 of them are this trader's.
     let mut p = pool_with(100_500 * USD, 110_500 * USD);
 
     // 100 USDC long 10x, +5%.
@@ -610,11 +617,11 @@ fn every_close_pays_usdp_and_the_pool_takes_the_result_in_the_same_step() {
     assert_eq!(profit, economics::winning_profit(100 * USD, px(100), px(105), 10, false).unwrap().net);
     assert!(profit > 0);
     assert_eq!((t.usdc_available, t.usdc_swapped), (900 * USD, 100 * USD), "the USDC margin does not come back");
-    assert_eq!((closed.shares, t.usdp_available), (100 * USD + profit, 600 * USD + profit), "margin and profit, in USDP");
-    assert_eq!((p.pool_usdc, p.usdp_shares), (110_600 * USD, 100_600 * USD + profit), "the margin joined the pool; the profit is new USDP");
+    assert_eq!((closed.shares, t.usdp_available), (100 * USD + profit, 600 * USD + profit), "margin and profit, in USDPR");
+    assert_eq!((p.pool_usdc, p.usdp_shares), (110_600 * USD, 100_600 * USD + profit), "the margin joined the pool; the profit is new USDPR");
     assert_eq!((t.usdp_won, t.wins, p.usdp_index), (profit, 1, SCALE as u64));
 
-    // Opened with USDP: the shares are retired while the position holds their value.
+    // Opened with USDPR: the shares are retired while the position holds their value.
     let (shares, supply) = (t.usdp_available, p.usdp_shares);
     let i = open_position(&mut t, &mut m, &l, &usdp_request(true, 100, 10), q(px(100)), &mut p, 30).unwrap();
     assert_eq!((t.usdp_available, p.usdp_shares, p.usdp_locked), (shares - 100 * USD, supply - 100 * USD, 100 * USD));
@@ -622,7 +629,7 @@ fn every_close_pays_usdp_and_the_pool_takes_the_result_in_the_same_step() {
     assert_eq!((t.usdp_available, p.usdp_shares, p.usdp_locked), (shares + closed.profit, supply + closed.profit, 0));
     assert_eq!((p.pool_usdc, t.usdc_swapped), (110_600 * USD, 100 * USD), "no USDC moved");
 
-    // A losing close pays what is left, in USDP, and the pool takes the loss at once.
+    // A losing close pays what is left, in USDPR, and the pool takes the loss at once.
     let (usdc, shares, index) = (t.usdc_available, t.usdp_available, p.usdp_index);
     let i = open_position(&mut t, &mut m, &l, &usdc_request(true, 100, 10), q(px(100)), &mut p, 50).unwrap();
     let closed = crate::logic::finalize(&mut t, &mut b, &mut m, i, px(98), REASON_MANUAL, &mut p, 60).unwrap();
@@ -631,10 +638,10 @@ fn every_close_pays_usdp_and_the_pool_takes_the_result_in_the_same_step() {
     assert_eq!(closed.shares, to_shares(80 * USD, p.usdp_index).unwrap(), "paid at the index after its own loss");
     assert_eq!(t.usdp_available, shares + closed.shares);
     assert_eq!(p.costs_usdc, 20 * USD / 1_000, "a tenth of the 1% owner amount is kept for SOL costs");
-    assert!(p.owner_shares > 0, "the rest of it is the owner's, in USDP");
+    assert!(p.owner_shares > 0, "the rest of it is the owner's, in USDPR");
     assert!(buckets(&p) < 20 * USD && p.total_rewards > 0);
 
-    // A liquidation takes the whole margin, here of a USDP position.
+    // A liquidation takes the whole margin, here of a USDPR position.
     let shares = t.usdp_available;
     let i = open_position(&mut t, &mut m, &l, &usdp_request(false, 100, 10), q(px(100)), &mut p, 70).unwrap();
     let taken = shares - t.usdp_available;
@@ -642,7 +649,7 @@ fn every_close_pays_usdp_and_the_pool_takes_the_result_in_the_same_step() {
     let bust = t.slots[i].bust;
     let closed = crate::logic::finalize(&mut t, &mut b, &mut m, i, bust, REASON_LIQUIDATION, &mut p, 80).unwrap();
     assert_eq!((closed.shares, t.usdp_available, t.usdp_lost, p.usdp_locked), (0, shares - taken, 120 * USD, 0));
-    // A close at the entry price returns the margin, in USDP.
+    // A close at the entry price returns the margin, in USDPR.
     let i = open_position(&mut t, &mut m, &l, &usdc_request(true, 100, 10), q(px(100)), &mut p, 90).unwrap();
     let closed = crate::logic::finalize(&mut t, &mut b, &mut m, i, px(100), REASON_MANUAL, &mut p, 100).unwrap();
     assert_eq!((closed.shares, t.usdc_swapped), (to_shares(100 * USD, p.usdp_index).unwrap(), 300 * USD));
@@ -665,7 +672,7 @@ fn provide_is_one_to_one_and_redemptions_are_paid_first_in_first_out() {
     assert_eq!((a.usdc_available, a.usdp_available), (750 * USD, 250 * USD));
     assert_eq!((p.pool_usdc, p.usdp_shares, p.debt, p.queue_len), (250 * USD, 250 * USD, 0, 0));
 
-    // A short pool: b was paid a profit in new USDP, which no USDC came in for.
+    // A short pool: b was paid a profit in new USDPR, which no USDC came in for.
     b.usdp_available = 300 * USD;
     p.usdp_shares += 300 * USD;
     assert_eq!(pool_redeem(&mut p, &mut b, 300 * USD).unwrap(), (300 * USD, 250 * USD), "b takes what the pool has");
@@ -684,7 +691,7 @@ fn provide_is_one_to_one_and_redemptions_are_paid_first_in_first_out() {
     assert_eq!(pool_redeem(&mut p, &mut a, 10 * USD).unwrap(), (10 * USD, 0));
     assert_eq!((p.debt, p.queue_len, a.usdp_available), (40 * USD, 1, 140 * USD));
     assert!(pool_redeem(&mut p, &mut a, 0).is_err());
-    assert!(pool_redeem(&mut p, &mut a, 141 * USD).is_err(), "more USDP than the balance");
+    assert!(pool_redeem(&mut p, &mut a, 141 * USD).is_err(), "more USDPR than the balance");
 
     // The queue holds QUEUE_LEN owners; the next one is told to wait.
     let mut p = empty_pool();
@@ -700,8 +707,8 @@ fn provide_is_one_to_one_and_redemptions_are_paid_first_in_first_out() {
     }
 }
 
-/// The owner's rule: a trader holds one balance, USDP. Deposited USDC is turned
-/// into USDP as soon as the pool is at hand; USDC from a redemption is not.
+/// The owner's rule: a trader holds one balance, USDPR. Deposited USDC is turned
+/// into USDPR as soon as the pool is at hand; USDC from a redemption is not.
 #[test]
 fn deposited_usdc_becomes_usdp_and_redeemed_usdc_is_left_for_the_wallet() {
     let mut p = pool_with(1_000 * USD, 1_500 * USD);
@@ -729,14 +736,14 @@ fn deposited_usdc_becomes_usdp_and_redeemed_usdc_is_left_for_the_wallet() {
     assert_eq!((t.usdc_available, t.usdp_available, t.usdc_flipped), (20 * USD, 55 * USD, 130 * USD));
 
     // Where the pool is not at hand no deposit is credited at all: USDC waits
-    // with the custody instead of becoming a USDC balance, and USDP waits for
+    // with the custody instead of becoming a USDC balance, and USDPR waits for
     // the dividend record to be brought up first.
     let custody = Custody { usdc_deposited: 200 * USD, usdp_deposited: 7 * USD, ..Custody::default() };
     let (usdc, usdp, credited) = (t.usdc_available, t.usdp_available, t.usdc_credited);
     t.closing = 1;
     sync_without_deposits(&mut t, &custody);
     assert_eq!((t.usdc_available, t.usdc_credited, t.usdp_available, t.usdp_credited, t.closing), (usdc, credited, usdp, 0, 0));
-    // The next instruction that holds the pool credits both, the USDC as USDP.
+    // The next instruction that holds the pool credits both, the USDC as USDPR.
     assert_eq!(sync_and_flip(&mut p, &mut t, &custody).unwrap(), 70 * USD);
     assert_eq!((t.usdc_available, t.usdc_credited, t.usdc_flipped, t.usdp_credited), (usdc, 200 * USD, 200 * USD, 7 * USD));
     assert_eq!(t.usdp_available, usdp + 7 * USD + to_shares(70 * USD, p.usdp_index).unwrap());
@@ -753,7 +760,7 @@ fn deposited_usdc_becomes_usdp_and_redeemed_usdc_is_left_for_the_wallet() {
     assert_eq!((dust.usdc_available, dust.usdp_available), (1, 0));
 }
 
-/// The owner's design: before a withdrawal the trader swaps USDC or USDP for
+/// The owner's design: before a withdrawal the trader swaps USDC or USDPR for
 /// the SOL it costs, so the SOL their account started with is never used up.
 #[test]
 fn a_fee_swap_buys_the_next_commit_and_always_pays_more_than_it_takes() {
@@ -775,17 +782,17 @@ fn a_fee_swap_buys_the_next_commit_and_always_pays_more_than_it_takes() {
     assert_eq!(pool_fee_swap(&mut p, &mut t, USDC, 5_000).unwrap(), Some(5_000));
     assert_eq!((t.usdc_available, t.usdp_available, p.costs_usdc, p.pool_usdc, p.usdp_shares), (100 * USD - 5_000, 50 * USD, 5_000, 1_200 * USD, 1_000 * USD));
 
-    // Paid in USDP: shares worth it are burned and their USDC leaves the pool.
+    // Paid in USDPR: shares worth it are burned and their USDC leaves the pool.
     p.usdp_index = SCALE as u64 * 2;
-    assert_eq!(pool_fee_swap(&mut p, &mut t, USDP, 5_000).unwrap(), Some(2_500));
+    assert_eq!(pool_fee_swap(&mut p, &mut t, USDPR, 5_000).unwrap(), Some(2_500));
     assert_eq!((t.usdp_available, p.usdp_shares, p.pool_usdc, p.costs_usdc), (50 * USD - 2_500, 1_000 * USD - 2_500, 1_200 * USD - 5_000, 10_000));
 
-    // Nothing changes when the balance, or the pool behind USDP, does not hold it.
+    // Nothing changes when the balance, or the pool behind USDPR, does not hold it.
     let (before, pool_before) = (debug(&t), (p.usdp_shares, p.pool_usdc, p.costs_usdc));
     assert_eq!(pool_fee_swap(&mut p, &mut t, USDC, 100 * USD).unwrap(), None);
-    assert_eq!(pool_fee_swap(&mut p, &mut t, USDP, 101 * USD).unwrap(), None);
+    assert_eq!(pool_fee_swap(&mut p, &mut t, USDPR, 101 * USD).unwrap(), None);
     let mut short = pool_with(1_000 * USD, 4_999);
-    assert_eq!(pool_fee_swap(&mut short, &mut t, USDP, 5_000).unwrap(), None);
+    assert_eq!(pool_fee_swap(&mut short, &mut t, USDPR, 5_000).unwrap(), None);
     assert_eq!((debug(&t), (p.usdp_shares, p.pool_usdc, p.costs_usdc), short.costs_usdc), (before, pool_before, 0));
     assert!(pool_fee_swap(&mut p, &mut t, 2, 1).is_err());
 
@@ -794,21 +801,21 @@ fn a_fee_swap_buys_the_next_commit_and_always_pays_more_than_it_takes() {
     mark_committed(&mut t, 10);
     assert_eq!((t.fee_prepaid, t.commits), (0, 1));
 
-    // The owner's minimum: a withdrawal takes out at least 1 USDC, or USDP worth it.
+    // The owner's minimum: a withdrawal takes out at least 1 USDC, or USDPR worth it.
     let index = SCALE as u64;
     let t = trader(100 * USD, 50 * USD);
     assert_eq!(MIN_WITHDRAW_USD, USD);
     assert!(check_min_withdrawal(&t, USDC, USD, index).is_ok());
     assert!(check_min_withdrawal(&t, USDC, USD - 1, index).is_err());
-    assert!(check_min_withdrawal(&t, USDP, USD, index).is_ok());
-    assert!(check_min_withdrawal(&t, USDP, USD - 1, index).is_err());
-    assert!(check_min_withdrawal(&t, USDP, USD / 2, index * 2).is_ok(), "half a share worth 1");
+    assert!(check_min_withdrawal(&t, USDPR, USD, index).is_ok());
+    assert!(check_min_withdrawal(&t, USDPR, USD - 1, index).is_err());
+    assert!(check_min_withdrawal(&t, USDPR, USD / 2, index * 2).is_ok(), "half a share worth 1");
     assert!(check_min_withdrawal(&t, 2, USD, index).is_err());
     // Everything in a currency: at least the minimum too ...
     assert!(check_min_withdrawal(&t, USDC, u64::MAX, index).is_ok());
     let small = trader(USD - 1_700, USD / 4);
     assert!(check_min_withdrawal(&small, USDC, u64::MAX, index).is_err());
-    assert!(check_min_withdrawal(&small, USDP, u64::MAX, index).is_err());
+    assert!(check_min_withdrawal(&small, USDPR, u64::MAX, index).is_err());
     // ... unless a fee swap was just paid out of it: then what that left may go.
     let swapped = Trader { fee_prepaid: ACTION_FEE, ..small.clone() };
     assert!(check_min_withdrawal(&swapped, USDC, u64::MAX, index).is_ok());
@@ -826,7 +833,7 @@ fn a_fee_swap_buys_the_next_commit_and_always_pays_more_than_it_takes() {
 }
 
 /// The owner's rule (2026-12-04): how a loss is shared depends on how well the
-/// pool's USDC covers the USDP in circulation.
+/// pool's USDC covers the USDPR in circulation.
 #[test]
 fn a_loss_is_shared_by_how_well_the_pool_covers_usdp() {
     // (cover, dividends, SOL) in basis points. The owner's three examples:
@@ -849,8 +856,8 @@ fn a_loss_is_shared_by_how_well_the_pool_covers_usdp() {
         assert!((100..=500).contains(&sol) && dividends <= 5_000 && dividends + sol <= 5_500, "{cover}");
     }
 
-    // The cover: pool USDC against every USDP, at its worth, positions opened
-    // with USDP included.
+    // The cover: pool USDC against every USDPR, at its worth, positions opened
+    // with USDPR included.
     let mut p = pool_with(900 * USD, 1_030 * USD);
     p.usdp_locked = 100 * USD;
     assert_eq!(pool_cover(&p).unwrap(), 10_300);
@@ -860,11 +867,11 @@ fn a_loss_is_shared_by_how_well_the_pool_covers_usdp() {
     p.debt = 1;
     assert_eq!(pool_cover(&p).unwrap(), 0, "redemptions are queued: the pool is short");
     assert_eq!(pool_cover(&empty_pool()).unwrap(), 0);
-    assert_eq!(pool_cover(&pool_with(0, 5)).unwrap(), u64::MAX, "no USDP to cover");
+    assert_eq!(pool_cover(&pool_with(0, 5)).unwrap(), u64::MAX, "no USDPR to cover");
 
-    // A liquidated 100 USDC position against 1,000 USDP at each cover. Only
+    // A liquidated 100 USDC position against 1,000 USDPR at each cover. Only
     // the costs part (a tenth of the owner amount) leaves the pool, as USDC
-    // for SOL; the dividends and the owner's part stay in it as USDP's worth.
+    // for SOL; the dividends and the owner's part stay in it as USDPR's worth.
     for (usdc, dividends, fee) in [(990, 0, 1), (1_000, 0, 1), (1_030, 3, 1), (1_500, 50, 5), (9_000, 50, 5)] {
         let (mut b, mut m, l) = (book(), registry(), limits());
         let mut p = pool_with(1_000 * USD, usdc * USD);
@@ -876,12 +883,12 @@ fn a_loss_is_shared_by_how_well_the_pool_covers_usdp() {
         assert_eq!((p.pool_usdc, p.total_rewards, p.costs_usdc), ((usdc + 100) * USD - costs, dividends * USD, costs), "cover {usdc}");
         assert_eq!(worth(&p, 1_000 * USD), (1_000 + dividends) * USD, "cover {usdc}");
         assert_eq!(buckets(&p), costs, "nothing goes to any other bucket");
-        // The owner's nine tenths, in USDP, priced after the dividends.
+        // The owner's nine tenths, in USDPR, priced after the dividends.
         let owner = to_shares(fee * USD - costs, p.usdp_index).unwrap();
         assert_eq!((p.owner_shares, p.usdp_shares), (owner, 1_000 * USD + owner), "cover {usdc}");
         assert!(worth(&p, owner) <= fee * USD - costs && worth(&p, owner) + 2 > fee * USD - costs);
 
-        // The admin moves it to a trading account, where it is USDP like any other.
+        // The admin moves it to a trading account, where it is USDPR like any other.
         let mut account = trader(0, 0);
         assert!(pool_claim_owner(&mut p, &mut account, owner + 1).is_err());
         assert!(pool_claim_owner(&mut p, &mut account, 0).is_err());
@@ -896,7 +903,7 @@ fn a_loss_is_shared_by_how_well_the_pool_covers_usdp() {
 fn a_loss_raises_every_usdp_at_once_and_a_late_provider_gains_nothing_from_it() {
     let (mut b, mut m, l) = (book(), registry(), limits());
     let mut p = pool_with(100_000 * USD, 120_000 * USD);
-    // A holder with 1,000 of the 100,000 USDP, and a trader who is liquidated.
+    // A holder with 1,000 of the 100,000 USDPR, and a trader who is liquidated.
     let holder = trader(0, 1_000 * USD);
     let mut loser = Trader { owner: owner(9), ..trader(500 * USD, 0) };
     let i = open_position(&mut loser, &mut m, &l, &usdc_request(true, 100, 10), q(px(100)), &mut p, 10).unwrap();
@@ -920,7 +927,7 @@ fn base_only_sends_what_left_for_the_wallet() {
     let (mut config, mut custody) = base_world(300 * USD, 200 * USD);
     let mut t = trader(300 * USD, 200 * USD);
     record_withdrawal(&mut t, USDC, 100 * USD).unwrap();
-    record_withdrawal(&mut t, USDP, 50 * USD).unwrap();
+    record_withdrawal(&mut t, USDPR, 50 * USD).unwrap();
     assert!(record_withdrawal(&mut t, 2, 1).is_err());
     assert!(unsettled(&t));
 
@@ -969,7 +976,7 @@ fn a_courier_carries_what_the_trader_commit_would_and_base_pays_once() {
     let mint = owner(4);
     let mut t = Trader { usdc_mint: mint, ..trader(300 * USD, 200 * USD) };
     record_withdrawal(&mut t, USDC, 100 * USD).unwrap();
-    record_withdrawal(&mut t, USDP, 50 * USD).unwrap();
+    record_withdrawal(&mut t, USDPR, 50 * USD).unwrap();
 
     // The courier's message is the trader's counters, nothing else.
     let courier = loaded(&t, &custody, 500);
@@ -1003,7 +1010,7 @@ fn a_courier_carries_what_the_trader_commit_would_and_base_pays_once() {
     assert_eq!((custody.applied_usdc_withdrawn, custody.applied_usdp_withdrawn), (120 * USD, 50 * USD));
 
     // A courier, like a commit, waits for a token account that can be paid.
-    record_withdrawal(&mut t, USDP, 10 * USD).unwrap();
+    record_withdrawal(&mut t, USDPR, 10 * USD).unwrap();
     let again = courier_snapshot(&loaded(&t, &custody, 600), &custody, mint).unwrap();
     let out = apply_snapshot_with(&mut config, &mut custody, &again, true, false).unwrap();
     assert_eq!((out.usdp_withdrawn, out.usdp_minted, custody.usdp_due), (10 * USD, 0, 10 * USD));
@@ -1207,7 +1214,7 @@ fn courier_metas_match_apply_courier_account_order() {
         (Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique());
     let action = er::courier_metas(&courier, &owner_key, &owner_usdc, &custody);
     let owner_usdp = Pubkey::find_program_address(
-        &[owner_key.as_ref(), TOKEN_2022.as_ref(), USDP_MINT.as_ref()],
+        &[owner_key.as_ref(), TOKEN_2022.as_ref(), USDPR_MINT.as_ref()],
         &anchor_spl::associated_token::ID,
     )
     .0;
@@ -1217,7 +1224,7 @@ fn courier_metas_match_apply_courier_account_order() {
         courier,
         usdc_vault: USDC_VAULT_ADDRESS,
         owner_usdc,
-        usdp_mint: USDP_MINT,
+        usdp_mint: USDPR_MINT,
         owner_usdp,
         token_program: anchor_spl::token::ID,
         token_2022: TOKEN_2022,
@@ -1316,13 +1323,13 @@ impl Rng {
     }
 }
 
-/// Random sessions of three traders against one pool: opens in USDC and USDP,
+/// Random sessions of three traders against one pool: opens in USDC and USDPR,
 /// closes (wins, losses, liquidations), provides, redemptions, queue payouts,
 /// deposits and withdrawals of both currencies in any order. After every step
-/// every USDC is a trader's, the pool's or a bucket's, every USDP share is in
+/// every USDC is a trader's, the pool's or a bucket's, every USDPR share is in
 /// a trading account or a wallet, the queue owes exactly what the traders are
 /// owed, the index has not fallen, and every account's dividend record is what
-/// its USDP was paid, counted here rise by rise.
+/// its USDPR was paid, counted here rise by rise.
 #[test]
 fn random_sessions_conserve_every_usdc_and_every_share() {
     let (mut queued, mut liquidated, mut grew, mut redeemed, mut paid) = (0, 0, 0, 0, 0);
@@ -1338,7 +1345,7 @@ fn random_sessions_conserve_every_usdc_and_every_share() {
         let mut traders: Vec<Trader> =
             (0..3u8).map(|n| Trader { owner: owner(20 + n), ..trader((1 + rng.below(500)) * USD, 0) }).collect();
         let mut deposited: u64 = traders.iter().map(|t| t.usdc_credited).sum();
-        // USDC that left for the wallets, and each wallet's USDP shares.
+        // USDC that left for the wallets, and each wallet's USDPR shares.
         let (mut withdrawn, mut wallet) = (0u64, [0u64; 3]);
         let (mut now, mut index) = (1_000i64, p.usdp_index);
         // The records start with the session; `counted` is each trader's dividends added up at every rise.
@@ -1361,7 +1368,7 @@ fn random_sessions_conserve_every_usdc_and_every_share() {
                     // Open with a random share of either balance.
                     0..=3 => {
                         let collateral = rng.below(2) as u8;
-                        let have = if collateral == USDP { worth(&p, t.usdp_available) } else { t.usdc_available };
+                        let have = if collateral == USDPR { worth(&p, t.usdp_available) } else { t.usdc_available };
                         let leverage = 1 + rng.below(100) as u16;
                         // The pool allows ten times its USDC as the leveraged total of a position.
                         let cap = have.min(position_cap(&p) / leverage as u64);
@@ -1423,11 +1430,11 @@ fn random_sessions_conserve_every_usdc_and_every_share() {
                             withdrawn += amount;
                         } else if t.usdp_available > 0 {
                             let shares = 1 + rng.below(t.usdp_available);
-                            record_withdrawal(t, USDP, shares).unwrap();
+                            record_withdrawal(t, USDPR, shares).unwrap();
                             wallet[who] += shares;
                         }
                     }
-                    // A deposit from the wallet: USDC, or USDP shares.
+                    // A deposit from the wallet: USDC, or USDPR shares.
                     _ => {
                         if rng.below(2) == 0 || wallet[who] == 0 {
                             let amount = (1 + rng.below(50)) * USD;
@@ -1451,7 +1458,7 @@ fn random_sessions_conserve_every_usdc_and_every_share() {
             );
             let shares: u64 = traders.iter().map(|t| t.usdp_available).sum::<u64>() + wallet.iter().sum::<u64>() + p.owner_shares;
             assert_eq!(p.usdp_shares, shares, "seed {seed}: every share is in a trading account, a wallet, or the owner's");
-            assert_eq!(p.usdp_locked, traders.iter().map(|t| margins_in_use(t, USDP)).sum::<u64>(), "seed {seed}");
+            assert_eq!(p.usdp_locked, traders.iter().map(|t| margins_in_use(t, USDPR)).sum::<u64>(), "seed {seed}");
             let (queue, owed): (u64, u64) =
                 (p.queue.iter().map(|r| r.amount).sum(), traders.iter().map(|t| t.usdc_queued).sum());
             assert_eq!((queue, owed), (p.debt, p.debt), "seed {seed}: the queue owes what the traders are owed");
@@ -1512,7 +1519,7 @@ fn anyone_can_sell_the_reserve_sol_for_the_costs_it_set_aside() {
     let b = pool_buy_sol(&mut p, &mut t, SOL_LAMPORTS / 10, half, price).unwrap();
     assert_eq!(b, SolPurchase { lamports: SOL_LAMPORTS / 10, usd: 11_200_000, percent: 112 });
     assert_eq!((t.usdc_available, p.costs_usdc, p.sol_bought), (11_200_000, 50 * USD - 11_200_000, SOL_LAMPORTS / 10));
-    assert_eq!((p.pool_usdc, p.usdp_shares, t.usdp_available), (1_200 * USD, 1_000 * USD, 0), "the pool and USDP are not touched");
+    assert_eq!((p.pool_usdc, p.usdp_shares, t.usdp_available), (1_200 * USD, 1_000 * USD, 0), "the pool and USDPR are not touched");
 
     // Offered more than it is short of: only the gap is taken.
     let b = pool_buy_sol(&mut p, &mut t, SOL_LAMPORTS, SOL_TARGET_LAMPORTS - 10_000_000, price).unwrap();
@@ -1561,33 +1568,33 @@ fn anyone_can_sell_the_reserve_sol_for_the_costs_it_set_aside() {
 // =====================================================================
 
 /// The pool pays a dividend by raising the index, which moves nothing in any
-/// account. Each account keeps the record of what its USDP was paid, and the
-/// record is exact because it is brought up before the USDP changes.
+/// account. Each account keeps the record of what its USDPR was paid, and the
+/// record is exact because it is brought up before the USDPR changes.
 #[test]
 fn every_account_keeps_a_record_of_the_dividends_its_usdp_was_paid() {
     let (mut b, mut m, l) = (book(), registry(), limits());
-    // 100,000 USDP covered by 120,000 USDC: a fifth of a loss is the dividend.
+    // 100,000 USDPR covered by 120,000 USDC: a fifth of a loss is the dividend.
     let mut p = pool_with(100_000 * USD, 120_000 * USD);
     assert_eq!(loss_shares(pool_cover(&p).unwrap()).0, 2_000);
     let start = p.usdp_index;
 
-    // A holder with 1,000 USDP whose record starts now, and one who was never touched.
+    // A holder with 1,000 USDPR whose record starts now, and one who was never touched.
     let mut holder = Trader { owner: owner(8), ..trader(0, 1_000 * USD) };
     let untouched = Trader { owner: owner(11), ..trader(0, 1_000 * USD) };
     sync_and_flip(&mut p, &mut holder, &Custody { usdp_deposited: 1_000 * USD, ..Custody::default() }).unwrap();
     assert_eq!((holder.dividends, holder.dividend_index, holder.usdp_available), (0, start, 1_000 * USD));
 
-    // A trader with 500 USDP stakes 100 of it at 10x and is liquidated.
+    // A trader with 500 USDPR stakes 100 of it at 10x and is liquidated.
     let mut loser = Trader { owner: owner(9), ..trader(0, 500 * USD) };
     let i = open_position(&mut loser, &mut m, &l, &usdp_request(true, 100, 10), q(px(100)), &mut p, 10).unwrap();
     assert_eq!((loser.dividends, loser.dividend_index, loser.usdp_available), (0, start, 400 * USD), "an open starts the record");
     let bust = loser.slots[i].bust;
     crate::logic::finalize(&mut loser, &mut b, &mut m, i, bust, REASON_LIQUIDATION, &mut p, 20).unwrap();
 
-    // 20 USDC went to the 99,900 USDP outside the position: 200,200,200 per share (in 1e12).
+    // 20 USDC went to the 99,900 USDPR outside the position: 200,200,200 per share (in 1e12).
     let rise = 20 * USD as u128 * SCALE / (99_900 * USD) as u128;
     assert_eq!((p.total_rewards, (p.usdp_index - start) as u128), (20 * USD, rise));
-    // The loser's 400 USDP were paid for it, in the same instruction.
+    // The loser's 400 USDPR were paid for it, in the same instruction.
     assert_eq!((loser.dividends, loser.dividend_index), (80_080, p.usdp_index));
     // The holder was not touched: the record waits, and any reader can add the rest.
     assert_eq!((holder.dividends, holder.dividend_index), (0, start));
@@ -1610,7 +1617,7 @@ fn every_account_keeps_a_record_of_the_dividends_its_usdp_was_paid() {
     assert_eq!((depositor.dividends, depositor.dividend_index), (0, before));
 
     // The holder takes half out; the next dividend is counted on what is left.
-    record_withdrawal(&mut holder, USDP, 500 * USD).unwrap();
+    record_withdrawal(&mut holder, USDPR, 500 * USD).unwrap();
     assert_eq!(holder.dividends, 200_200, "a withdrawal is not a dividend");
     let j = open_position(&mut loser, &mut m, &l, &usdp_request(true, 100, 10), q(px(100)), &mut p, 30).unwrap();
     let (held, at) = (loser.usdp_available, p.usdp_index);
@@ -1621,7 +1628,7 @@ fn every_account_keeps_a_record_of_the_dividends_its_usdp_was_paid() {
     assert_eq!(dividend(holder.usdp_available, holder.dividend_index, p.usdp_index), dividend(500 * USD, at, p.usdp_index));
     assert_eq!(dividend(depositor.usdp_available, depositor.dividend_index, p.usdp_index), dividend(depositor.usdp_available, at, p.usdp_index));
 
-    // A win mints USDP and pays no dividend.
+    // A win mints USDPR and pays no dividend.
     let (paid, index) = (loser.dividends, p.usdp_index);
     let k = open_position(&mut loser, &mut m, &l, &usdp_request(true, 100, 10), q(px(100)), &mut p, 50).unwrap();
     crate::logic::finalize(&mut loser, &mut b, &mut m, k, px(105), REASON_TAKE, &mut p, 60).unwrap();
@@ -1632,7 +1639,7 @@ fn every_account_keeps_a_record_of_the_dividends_its_usdp_was_paid() {
     assert!(all <= p.total_rewards, "{all} {}", p.total_rewards);
 }
 
-/// Every way an account's USDP changes brings the record up first, so the
+/// Every way an account's USDPR changes brings the record up first, so the
 /// shares that leave are paid up to that moment and the ones that arrive are not.
 #[test]
 fn the_record_is_brought_up_before_usdp_is_burned_claimed_or_swapped() {
@@ -1643,7 +1650,7 @@ fn the_record_is_brought_up_before_usdp_is_burned_claimed_or_swapped() {
         settle_dividends(&mut t, start);
         t
     };
-    // The index rises by a dividend of 1,000 USDC: 1% for every USDP.
+    // The index rises by a dividend of 1,000 USDC: 1% for every USDPR.
     pool_allocate(&mut p, 2_000 * USD, 15_000).unwrap();
     let rise = p.usdp_index - start;
     assert_eq!((p.total_rewards, rise as u128), (1_000 * USD, SCALE / 100));
@@ -1659,11 +1666,11 @@ fn the_record_is_brought_up_before_usdp_is_burned_claimed_or_swapped() {
     assert_eq!(debug(&t), before);
 
     let mut t = fresh();
-    assert!(pool_fee_swap(&mut p, &mut t, USDP, 3 * USD).unwrap().is_some());
+    assert!(pool_fee_swap(&mut p, &mut t, USDPR, 3 * USD).unwrap().is_some());
     assert_eq!((t.dividends, t.dividend_index), (due, p.usdp_index), "fee swap");
     let mut t = fresh();
     let before = debug(&t);
-    assert_eq!(pool_fee_swap(&mut p, &mut t, USDP, 5_000 * USD).unwrap(), None);
+    assert_eq!(pool_fee_swap(&mut p, &mut t, USDPR, 5_000 * USD).unwrap(), None);
     assert_eq!(debug(&t), before, "a swap that is not made changes nothing");
 
     let mut t = fresh();
@@ -1690,7 +1697,7 @@ fn the_record_is_brought_up_before_usdp_is_burned_claimed_or_swapped() {
     assert_eq!((t.usdp_available, t.usdp_credited, t.usdc_credited, t.closing, t.dividend_index), (1_000 * USD, 1_000 * USD, 0, 0, start));
     sync_and_flip(&mut p, &mut t, &custody).unwrap();
     assert_eq!((t.dividends, t.dividend_index, t.usdp_credited, t.usdc_available), (due, p.usdp_index, 1_300 * USD, 0));
-    assert!(t.usdp_available > 1_300 * USD, "300 USDP credited and 40 USDC turned into USDP");
+    assert!(t.usdp_available > 1_300 * USD, "300 USDPR credited and 40 USDC turned into USDPR");
 }
 
 /// The bytes the record took over held other things in older accounts, and a
@@ -1987,7 +1994,7 @@ fn registry_instruction_account_orders() {
     };
     let metas = flags(open.to_account_metas(None));
     assert_eq!(metas[5], (MARKETS_ADDRESS, true, false), "markets is writable (open interest)");
-    assert_eq!(metas[6], (LEDGER_ADDRESS, true, false), "the pool is written by an open with USDP");
+    assert_eq!(metas[6], (LEDGER_ADDRESS, true, false), "the pool is written by an open with USDPR");
     assert_eq!(metas[10], (old_crank, false, false), "old_crank is read-only in the IDL");
     assert_eq!(metas[9], (crank, true, false));
 
@@ -2296,8 +2303,8 @@ fn a_voided_market_settles_every_slot_at_entry_without_profit_or_loss() {
     let entry = t.slots[long].entry;
     let closed = finalize(&mut t, &mut b, &mut m, long, entry, REASON_VOID, None, 1).unwrap();
     assert_eq!((closed.profit, closed.record.pnl_usd, closed.record.reason), (0, 0, REASON_VOID));
-    assert_eq!((t.usdc_available, t.usdp_available, t.usdp_lost), (900 * USD, 450 * USD, 0), "the margin comes back, in USDP");
-    // A USDP-backed slot gets its USDP margin back.
+    assert_eq!((t.usdc_available, t.usdp_available, t.usdp_lost), (900 * USD, 450 * USD, 0), "the margin comes back, in USDPR");
+    // A USDPR-backed slot gets its USDPR margin back.
     let entry = t.slots[short].entry;
     let closed = finalize(&mut t, &mut b, &mut m, short, entry, REASON_VOID, None, 1).unwrap();
     assert_eq!((closed.record.pnl_usd, closed.lazer_id), (0, 1));
@@ -2413,9 +2420,9 @@ fn apply_metas_match_apply_account_order() {
     let (trader, owner_key, owner_usdc, custody) =
         (Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique(), Pubkey::new_unique());
     let action = er::apply_metas(&trader, &owner_key, &owner_usdc, &custody);
-    // USDP is minted to the owner's associated Token-2022 account.
+    // USDPR is minted to the owner's associated Token-2022 account.
     let owner_usdp = Pubkey::find_program_address(
-        &[owner_key.as_ref(), TOKEN_2022.as_ref(), USDP_MINT.as_ref()],
+        &[owner_key.as_ref(), TOKEN_2022.as_ref(), USDPR_MINT.as_ref()],
         &anchor_spl::associated_token::ID,
     )
     .0;
@@ -2425,7 +2432,7 @@ fn apply_metas_match_apply_account_order() {
         trader,
         usdc_vault: USDC_VAULT_ADDRESS,
         owner_usdc,
-        usdp_mint: USDP_MINT,
+        usdp_mint: USDPR_MINT,
         owner_usdp,
         token_program: anchor_spl::token::ID,
         token_2022: TOKEN_2022,
@@ -2482,7 +2489,7 @@ fn close_account_takes_the_withdraw_accounts_then_the_crank() {
         ledger: LEDGER_ADDRESS,
     };
     let (withdraw, close) = (flags(withdraw.to_account_metas(None)), flags(close.to_account_metas(None)));
-    // The first six are the same; `withdraw` then reads the ledger (what USDP is worth, for
+    // The first six are the same; `withdraw` then reads the ledger (what USDPR is worth, for
     // its minimum), `close_account` names what the cancel needs.
     assert_eq!(close[..6], withdraw[..6]);
     assert_eq!(withdraw[6..], [(LEDGER_ADDRESS, true, false)]);
@@ -2694,7 +2701,7 @@ fn the_shared_ledger_backs_up_balances_and_is_saved_when_losses_are_worth_two_so
     assert_eq!((ledger.dirty_usd, ledger.dirty_since), (21 * USD, 1_000));
     // A second change of the same owner reuses its entry, with what it holds now.
     hold(&mut traders[0], 5, 0);
-    traders[0].slots[0].collateral = USDP;
+    traders[0].slots[0].collateral = USDPR;
     traders[0].usdc_queued = 3;
     assert!(logic::ledger_record(&mut ledger, &traders[0], 4 * USD, 1_010));
     assert_eq!(ledger.flags.iter().filter(|f| **f != 0).count(), 6);

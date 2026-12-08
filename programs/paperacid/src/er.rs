@@ -25,10 +25,10 @@ fn custody_address(owner: &Pubkey) -> Pubkey {
     Pubkey::find_program_address(&[b"custody2", owner.as_ref()], &crate::ID).0
 }
 
-/// The owner's associated USDP token account (Token-2022).
+/// The owner's associated USDPR token account (Token-2022).
 fn usdp_account(owner: &Pubkey) -> Pubkey {
     Pubkey::find_program_address(
-        &[owner.as_ref(), TOKEN_2022.as_ref(), USDP_MINT.as_ref()],
+        &[owner.as_ref(), TOKEN_2022.as_ref(), USDPR_MINT.as_ref()],
         &anchor_spl::associated_token::ID,
     )
     .0
@@ -42,7 +42,7 @@ pub fn apply_metas(trader: &Pubkey, owner: &Pubkey, owner_usdc: &Pubkey, custody
         (*trader, false),
         (USDC_VAULT_ADDRESS, true),
         (*owner_usdc, true),
-        (USDP_MINT, true),
+        (USDPR_MINT, true),
         (usdp_account(owner), true),
         (TOKEN_PROGRAM, false),
         (TOKEN_2022, false),
@@ -60,7 +60,7 @@ pub fn convert_metas() -> Vec<ShortAccountMeta> {
         (SOL_VAULT_ADDRESS, true),
         (OPERATOR, true),
         (RESERVOIR_ADDRESS, true),
-        (USDP_MINT, true),
+        (USDPR_MINT, true),
         (TOKEN_2022, false),
     ]
         .into_iter()
@@ -85,7 +85,7 @@ fn with_ledger<R>(info: &AccountInfo, f: impl FnOnce(&mut Ledger) -> R) -> Resul
 
 /// Records a result in the ledger: `before` is the trader's (won, lost) before it.
 /// Records a change in the ledger's backup of the owner's balances. `before`
-/// is the trader's USDP lost before it: a loss counts towards the next save.
+/// is the trader's USDPR lost before it: a loss counts towards the next save.
 fn record_result(ledger: &AccountInfo, trader: &Trader, before: u64, now: i64) -> Result<()> {
     let lost = trader.usdp_lost.saturating_sub(before);
     with_ledger(ledger, |l| {
@@ -289,13 +289,13 @@ pub struct SyncTrader<'info> {
 }
 
 /// Brings the trader's dividend record up to the pool's index, credits new
-/// deposits and turns deposited USDC into USDP (`logic::sync_and_flip`).
+/// deposits and turns deposited USDC into USDPR (`logic::sync_and_flip`).
 fn sync_and_flip<'info>(trader: &mut Account<'info, Trader>, custody: &Custody, ledger: &AccountInfo<'info>) -> Result<()> {
     with_ledger(ledger, |pool| logic::sync_and_flip(pool, trader, custody))??;
     Ok(())
 }
 
-/// Permissionless: credits a trader's new deposits, as USDP.
+/// Permissionless: credits a trader's new deposits, as USDPR.
 pub fn handle_sync(ctx: Context<SyncTrader>) -> Result<()> {
     let a = ctx.accounts;
     sync_and_flip(&mut a.trader, &a.custody, &a.ledger.to_account_info())
@@ -349,9 +349,9 @@ pub struct OpenPosition<'info> {
 pub fn handle_open(ctx: Context<OpenPosition>, request: OpenRequest) -> Result<()> {
     let a = ctx.accounts;
     let clock = Clock::get()?;
-    // Positions are taken with USDP only (owner's rule); anything else is
+    // Positions are taken with USDPR only (owner's rule); anything else is
     // refused before a feed is read.
-    require!(request.collateral == USDP, Fault::Collateral);
+    require!(request.collateral == USDPR, Fault::Collateral);
     sync_and_flip(&mut a.trader, &a.custody, &a.ledger.to_account_info())?;
 
     // Decided before the slot fills: does this open need a new crank generation?
@@ -466,7 +466,7 @@ pub struct PoolAction<'info> {
     pub ledger: UncheckedAccount<'info>,
 }
 
-/// USDC from the trading balance joins the pool; the same value of USDP is
+/// USDC from the trading balance joins the pool; the same value of USDPR is
 /// minted at the pool's current index.
 pub fn handle_provide(ctx: Context<PoolAction>, amount: u64) -> Result<()> {
     let a = ctx.accounts;
@@ -481,7 +481,7 @@ pub fn handle_provide(ctx: Context<PoolAction>, amount: u64) -> Result<()> {
     Ok(())
 }
 
-/// Burns USDP from the trading balance. Its worth in USDC comes back to the
+/// Burns USDPR from the trading balance. Its worth in USDC comes back to the
 /// USDC balance from the pool, at once or through the queue.
 pub fn handle_redeem(ctx: Context<PoolAction>, shares: u64) -> Result<()> {
     let a = ctx.accounts;
@@ -519,7 +519,7 @@ pub struct ClaimOwner<'info> {
     pub ledger: UncheckedAccount<'info>,
 }
 
-/// The admin moves owner USDP out of the pool's books into a trading account.
+/// The admin moves owner USDPR out of the pool's books into a trading account.
 pub fn handle_claim_owner(ctx: Context<ClaimOwner>, shares: u64) -> Result<()> {
     let a = ctx.accounts;
     require_keys_eq!(a.admin.key(), a.config.admin, Fault::Unauthorized);
@@ -551,7 +551,7 @@ pub struct SwapFee<'info> {
     pub ledger: UncheckedAccount<'info>,
 }
 
-/// The trader buys the SOL their next commit costs with USDC or USDP, so the
+/// The trader buys the SOL their next commit costs with USDC or USDPR, so the
 /// SOL their account was set up with is not used up by withdrawals. The
 /// ledger account sells it (it keeps what its own next save needs), paid in
 /// the same instruction at the feed price plus a margin. The lamports move
@@ -658,7 +658,7 @@ pub struct ClosePosition<'info> {
 }
 
 /// Closes a slot. The result is final here, on the rollup: the payout is in
-/// the trader's USDP and the pool has taken its part.
+/// the trader's USDPR and the pool has taken its part.
 pub fn handle_close(ctx: Context<ClosePosition>, slot_index: u8) -> Result<()> {
     let a = ctx.accounts;
     let clock = Clock::get()?;
@@ -729,14 +729,14 @@ pub struct Withdraw<'info> {
     /// CHECK: Validator fee vault.
     #[account(mut, address = MAGIC_FEE_VAULT)]
     pub magic_fee_vault: UncheckedAccount<'info>,
-    /// CHECK: The shared ledger: what USDP is worth (the minimum of a
+    /// CHECK: The shared ledger: what USDPR is worth (the minimum of a
     /// withdrawal), and the pool a just-credited deposit joins; address, owner
     /// and layout are checked.
     #[account(mut, address = LEDGER_ADDRESS, owner = crate::ID)]
     pub ledger: UncheckedAccount<'info>,
 }
 
-/// What one USDP share is worth, from the ledger (read only).
+/// What one USDPR share is worth, from the ledger (read only).
 fn usdp_index(ledger: &AccountInfo) -> Result<u64> {
     let data = ledger.try_borrow_data()?;
     let size = 8 + std::mem::size_of::<Ledger>();
@@ -857,7 +857,7 @@ pub struct FundCourier<'info> {
 /// left with the balance it had. Goes in front of `relay` or
 /// `courier_withdraw`, in an instruction of its own with no inner call.
 ///
-/// With `collateral` USDC (0) or USDP (1) it is the fee swap, for a courier:
+/// With `collateral` USDC (0) or USDPR (1) it is the fee swap, for a courier:
 /// the trader pays that currency for what the courier's next commit costs, at
 /// the SOL feed's price plus the margin, and the platform's SOL on the rollup
 /// (the ledger account) goes straight to the courier. The trading account's
@@ -872,7 +872,7 @@ pub fn handle_fund_courier(ctx: Context<FundCourier>, collateral: u8) -> Result<
     let (trader, courier, ledger) = (a.trader.to_account_info(), a.courier.to_account_info(), a.ledger.to_account_info());
     let cost = logic::courier_cost(a.courier.sends);
 
-    if collateral <= USDP && a.trader.fee_prepaid == 0 {
+    if collateral <= USDPR && a.trader.fee_prepaid == 0 {
         sync_and_flip(&mut a.trader, &a.custody, &ledger)?;
         let price = sol_price(&*a.markets.load()?, &a.sol_oracle.to_account_info(), &clock);
         // The ledger keeps what its own next save needs (as in `swap_fee`).
@@ -1044,7 +1044,7 @@ pub struct CloseAccount<'info> {
     #[account(address = HYDRA_ER, executable)]
     pub hydra_program: UncheckedAccount<'info>,
     /// CHECK: The shared ledger (the pool): a deposit credited here joins it
-    /// and leaves as USDP with the cash-out; address, owner and layout are
+    /// and leaves as USDPR with the cash-out; address, owner and layout are
     /// checked.
     #[account(mut, address = LEDGER_ADDRESS, owner = crate::ID)]
     pub ledger: UncheckedAccount<'info>,
@@ -1057,7 +1057,7 @@ pub struct CloseAccount<'info> {
 pub fn handle_close_account(ctx: Context<CloseAccount>) -> Result<()> {
     let a = ctx.accounts;
     let now = Clock::get()?.unix_timestamp;
-    // A deposit that arrived and was not touched yet becomes USDP first, like
+    // A deposit that arrived and was not touched yet becomes USDPR first, like
     // everywhere else, and leaves with the cash-out.
     sync_and_flip(&mut a.trader, &a.custody, &a.ledger.to_account_info())?;
     logic::record_close(&mut a.trader)?;
@@ -1308,7 +1308,7 @@ pub fn handle_tick<'info>(ctx: Context<'info, Tick<'info>>) -> Result<()> {
     let clock = Clock::get()?;
     let now = clock.unix_timestamp;
     let ledger = ledger_info(remaining);
-    // A deposit made while a position is open is credited here, as USDP.
+    // A deposit made while a position is open is credited here, as USDPR.
     // Without the ledger no deposit is credited (the pool prices them).
     match ledger {
         Some(ledger) => sync_and_flip(&mut a.trader, &a.custody, ledger)?,
