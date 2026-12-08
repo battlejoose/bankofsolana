@@ -9,11 +9,11 @@ The on-chain program behind [bankofsolana.xyz](https://bankofsolana.xyz): perpet
 | | |
 | --- | --- |
 | Program | [`F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1`](https://solscan.io/account/F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1) on Solana mainnet |
-| Deployed | slot 478597244, December 7, 2026; upgraded at slot 478843356, December 8, 2026 (see [History](#history)) |
+| Deployed | slot 478597244, December 7, 2026; last upgraded at slot 479071853, December 8, 2026 (see [History](#history)) |
 | Executable | 814,800 bytes, SHA-256 `092b5abb53421f9f7135a8f81fa72dcc9c8f92a1c73905e7c35cb95117ad437c` |
 | Hash compared by `solana-verify` | `a6f9fc2b0351f55568619c9480dc9bba1354f8fa0c55f0d2b41e38171852e155` (trailing zero padding removed) |
 | Pool token (USDPR) | [`F2wxssLqsvoEDPk9RG7gds2UQn8jbjLHAZwe9vySxrBn`](https://solscan.io/token/F2wxssLqsvoEDPk9RG7gds2UQn8jbjLHAZwe9vySxrBn), Token-2022, minted and burned only by the program. Its name, symbol and picture are a Metaplex record at [`3fKCNjGE6ituSFRx49ZqUaS4v6dVf62G7SrkUsHGHZHF`](https://solscan.io/account/3fKCNjGE6ituSFRx49ZqUaS4v6dVf62G7SrkUsHGHZHF) |
-| Verified build | [Verified](https://verify.osec.io/status/F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1) against commit [`5b7013e`](https://github.com/battlejoose/bankofsolana/tree/5b7013e3bffc9206415f45e1c57baf1c36e6a27f) of this repository |
+| Verified build | [Verified](https://verify.osec.io/status/F4nzhG7BwcRgqc4ZrGc1sEREcQWQpwR3CNBsV5GEkbB1) against commit [`c961ab7`](https://github.com/battlejoose/bankofsolana/tree/c961ab74ed9efddd815ae61da792358715edd9a3) of this repository |
 | Public IDL | [`metadata/idl.onchain.json`](metadata/idl.onchain.json) is published on chain; [`metadata/idl.json`](metadata/idl.json) is the same IDL with its doc comments |
 
 ## What is here
@@ -51,11 +51,11 @@ A reproduced build shows that this source is what runs on chain. It is not a sec
 | --- | --- | --- | --- |
 | 1 | commit [`d9efb4a`](https://github.com/battlejoose/bankofsolana/tree/d9efb4ae03ea6b2850930a48ceb6448e0873b281) | `1877fb766775f0a7e36a21bdb3de4cd721d7a046ac125364d1af0c4f642b68f1` | The program as first deployed (slot 478597244). |
 | 2 | commit [`5b7013e`](https://github.com/battlejoose/bankofsolana/tree/5b7013e3bffc9206415f45e1c57baf1c36e6a27f), on chain since slot 478843356 | `e2b68430a32f9306dd4e44d76564d20ea479f61670cf81bcf82380f6a947e574` | One instruction added, `name_token`: the admin gives the pool token its name (Perpetual Reserve of Solana), its symbol (USDPR) and the address of its picture, as a Metaplex metadata record. Only a mint's authority can create that record and the mint's authority is the program, so the program has to sign for it. Nothing else in the executable's behaviour changes: no account layout, no other instruction, no limit. In the source the token is now called USDPR throughout; lower-case `usdp` names (account fields, the mint's address seed) are unchanged because they are part of what is already on chain. |
-| 3 | this commit | `092b5abb53421f9f7135a8f81fa72dcc9c8f92a1c73905e7c35cb95117ad437c` | The program counts total leveraged volume: every `open` adds the new position's size (the bet times the leverage) to `Book.total_volume`, a field in eight bytes the Book never used, so no account changes size. No instruction, account list or event changes; the IDL differs in the `Book` type alone. |
+| 3 | commit [`c961ab7`](https://github.com/battlejoose/bankofsolana/tree/c961ab74ed9efddd815ae61da792358715edd9a3), on chain since slot 479071853 | `092b5abb53421f9f7135a8f81fa72dcc9c8f92a1c73905e7c35cb95117ad437c` | The program counts total leveraged volume: every `open` adds the new position's size (the bet times the leverage) to `Book.total_volume`, a field in eight bytes the Book never used, so no account changes size. No instruction, account list or event changes; the IDL differs in the `Book` type alone. |
 
 ## Verification record
 
-The program was upgraded on December 8, 2026 at 03:40 UTC (slot 478843356). The same day the public verifier rebuilt commit `5b7013e3bffc9206415f45e1c57baf1c36e6a27f` and found it equal to the program on mainnet ([job](https://verify.osec.io/job/54208781-ef18-4c0a-bf79-f96d97075ac4)). Before the upgrade it had done the same for commit `d9efb4ae03ea6b2850930a48ceb6448e0873b281` and the first deployment ([job](https://verify.osec.io/job/dd96482c-0520-418f-a0f2-9de8905418fc)). The records below are signed by the program's upgrade authority, `5t2AQ4wTNXXkpg4PbscyhU8FSxi3NUJUsowmBFBTKsvQ`.
+The program was last upgraded on December 8, 2026 at 17:13 UTC (slot 479071853). The same day the public verifier rebuilt commit `c961ab74ed9efddd815ae61da792358715edd9a3` and found it equal to the program on mainnet ([job](https://verify.osec.io/job/09bb1146-6666-4d8c-93cd-a27416a95fa9)). It had done the same for the two builds before it: commit `5b7013e3bffc9206415f45e1c57baf1c36e6a27f`, on chain from slot 478843356 ([job](https://verify.osec.io/job/54208781-ef18-4c0a-bf79-f96d97075ac4)), and commit `d9efb4ae03ea6b2850930a48ceb6448e0873b281`, the first deployment ([job](https://verify.osec.io/job/dd96482c-0520-418f-a0f2-9de8905418fc)). The records below are signed by the program's upgrade authority, `5t2AQ4wTNXXkpg4PbscyhU8FSxi3NUJUsowmBFBTKsvQ`.
 
 | Record | Account |
 | --- | --- |
