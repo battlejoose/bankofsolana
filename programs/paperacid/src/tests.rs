@@ -965,7 +965,7 @@ fn base_only_sends_what_left_for_the_wallet() {
 /// it once that commit has landed.
 fn loaded(t: &Trader, custody: &Custody, now: i64) -> Courier {
     let mut c = Courier { index: 3, bump: 250, ..Courier::default() };
-    courier_load(&mut c, t, custody, now);
+    courier_load(&mut c, t, custody, now, 0);
     c
 }
 
@@ -1045,7 +1045,7 @@ fn a_courier_message_reaches_only_its_owner_and_custody() {
     let mut courier = courier;
     let mut second = Trader { owner: owner(8), ..trader(50 * USD, 0) };
     record_withdrawal(&mut second, USDC, 5 * USD).unwrap();
-    courier_load(&mut courier, &second, &other, 600);
+    courier_load(&mut courier, &second, &other, 600, 0);
     assert!(courier_snapshot(&courier, &custody, owner(4)).is_none());
     assert_eq!(courier_snapshot(&courier, &other, owner(4)).unwrap().usdc_withdrawn, 5 * USD);
     assert_eq!(courier.sends, 2);
@@ -1105,6 +1105,60 @@ fn a_courier_costs_what_a_commit_costs() {
     assert_eq!(8 + Courier::INIT_SPACE, 133);
 }
 
+/// A courier sent with a withdrawal carries what a USDPR share was worth
+/// then, in the first of the words its account always had to spare: the
+/// couriers that exist need no change.
+#[test]
+fn a_courier_carries_the_index_in_the_room_it_always_had() {
+    use anchor_lang::{AccountDeserialize, AccountSerialize};
+    let (_, custody) = base_world(300 * USD, 0);
+    let t = trader(300 * USD, 0);
+    let index = (SCALE + SCALE / 40) as u64;
+    let mut courier = Courier { index: 3, bump: 250, ..Courier::default() };
+    courier_load(&mut courier, &t, &custody, 500, index);
+    assert_eq!(courier.usdp_index, index);
+
+    // On the account it follows the withdrawal totals, where the spare words began.
+    let mut data = Vec::new();
+    courier.try_serialize(&mut data).unwrap();
+    assert_eq!(data.len(), 8 + Courier::INIT_SPACE);
+    assert_eq!(data[93..101], t.usdp_withdrawn.to_le_bytes());
+    assert_eq!(data[101..109], index.to_le_bytes());
+    assert_eq!(data[109..133], [0u8; 24]);
+
+    // A message written before the field has zeros there: it carries none.
+    let mut old = data.clone();
+    old[101..109].fill(0);
+    let read = Courier::try_deserialize(&mut &old[..]).unwrap();
+    assert_eq!((read.usdp_index, read.sends, read.owner), (0, 1, t.owner));
+
+    // A sending that reads no ledger (a relay) carries none either: an index
+    // from an earlier withdrawal is not sent a second time as if it were new.
+    courier_load(&mut courier, &t, &custody, 600, 0);
+    assert_eq!((courier.usdp_index, courier.sends), (0, 2));
+}
+
+#[test]
+fn the_mint_is_only_ever_shown_a_higher_index() {
+    let at = |thousandths: u128| SCALE + SCALE * thousandths / 1_000;
+    // Nothing carried, or not an index (it starts at SCALE and only rises).
+    assert_eq!(raised_multiplier(0, 1.0), None);
+    assert_eq!(raised_multiplier(SCALE - 1, 0.5), None);
+    assert_eq!(raised_multiplier(SCALE, 1.0), None, "a new mint already shows the index it starts at");
+    // The first rise, and a later one.
+    assert_eq!(raised_multiplier(at(25), 1.0), Some(1.025));
+    assert_eq!(raised_multiplier(at(50), 1.025), Some(1.05));
+    // The same index again, and an older one arriving late (a courier
+    // overtaken by another, a save from before the last withdrawal): nothing.
+    assert_eq!(raised_multiplier(at(50), 1.05), None);
+    assert_eq!(raised_multiplier(at(25), 1.05), None);
+    // A mint whose multiplier is not a number is left alone.
+    assert_eq!(raised_multiplier(at(50), f64::NAN), None);
+    // The largest index there can be is still a multiplier the token program takes.
+    let most = raised_multiplier(u64::MAX as u128, 1.0).unwrap();
+    assert!(most.is_normal() && most.is_sign_positive() && most > 1.0);
+}
+
 /// Random sessions of two traders withdrawing, with every commit and courier
 /// delivered late, twice, out of order or never: base never pays a cent more
 /// than was withdrawn, and has paid all of it once the newest state has
@@ -1147,7 +1201,7 @@ fn both_roads_in_any_order_pay_every_withdrawal_exactly_once() {
                             1 => {
                                 mark_relayed(&mut traders[who], step);
                                 let via = next(2) as usize;
-                                courier_load(&mut couriers[via], &traders[who], &custodies[who], step);
+                                courier_load(&mut couriers[via], &traders[who], &custodies[who], step, 0);
                                 flying.push((who, courier_snapshot(&couriers[via], &custodies[who], Pubkey::default()).unwrap()));
                             }
                             _ => {}
@@ -1158,7 +1212,7 @@ fn both_roads_in_any_order_pay_every_withdrawal_exactly_once() {
                 2 => {
                     if check_relay(&traders[who], &custodies[who], step + RELAY_WAIT_SECONDS).is_ok() {
                         let via = next(2) as usize;
-                        courier_load(&mut couriers[via], &traders[who], &custodies[who], step);
+                        courier_load(&mut couriers[via], &traders[who], &custodies[who], step, 0);
                         flying.push((who, courier_snapshot(&couriers[via], &custodies[who], Pubkey::default()).unwrap()));
                     }
                 }
@@ -1193,7 +1247,7 @@ fn both_roads_in_any_order_pay_every_withdrawal_exactly_once() {
             let snap = if next(2) == 0 {
                 snapshot(&traders[i])
             } else {
-                courier_load(&mut couriers[0], &traders[i], &custodies[i], 99);
+                courier_load(&mut couriers[0], &traders[i], &custodies[i], 99, 0);
                 courier_snapshot(&couriers[0], &custodies[i], Pubkey::default()).unwrap()
             };
             let out = apply_snapshot(&mut config, &mut custodies[i], &snap).unwrap();

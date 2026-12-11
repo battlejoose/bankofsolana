@@ -796,18 +796,20 @@ pub fn courier_metas(courier: &Pubkey, owner: &Pubkey, owner_usdc: &Pubkey, cust
 /// Loads the courier with the trader's withdrawal totals and commits it with
 /// the `apply_courier` action. The courier pays MagicBlock from its own
 /// lamports (`fund_courier` puts them there); the trader's own commit is not
-/// used at all.
+/// used at all. With a `usdp_index` (what the ledger says a USDPR share is
+/// worth now; 0 for none) the same delivery shows it on the mint.
 fn send_courier<'info>(
     courier: &mut Account<'info, Courier>,
     trader: &Trader,
     custody: &Account<'info, Custody>,
     magic: &MagicAccounts<'_, 'info>,
     now: i64,
+    usdp_index: u64,
 ) -> Result<()> {
     let info = courier.to_account_info();
     let rent = Rent::get()?.minimum_balance(info.data_len());
     require!(info.lamports() >= rent.saturating_add(logic::courier_cost(courier.sends)), Fault::Funds);
-    logic::courier_load(courier, trader, custody, now);
+    logic::courier_load(courier, trader, custody, now, usdp_index);
     courier.exit(&crate::ID)?;
 
     let action = CallHandler {
@@ -941,6 +943,8 @@ fn load_trader(account: &AccountInfo, owner: &Pubkey) -> Result<Box<Trader>> {
 /// Owner: sends a courier with the withdrawals the trading account has
 /// recorded and Solana has not applied, once they are late
 /// (`logic::check_relay`). Changes nothing on the trader: it is only read.
+/// It does not read the ledger either, so this courier carries no index: the
+/// mint shows a newer one with the next withdrawal or save.
 pub fn handle_relay(ctx: Context<Relay>) -> Result<()> {
     let a = ctx.accounts;
     let now = Clock::get()?.unix_timestamp;
@@ -951,7 +955,7 @@ pub fn handle_relay(ctx: Context<Relay>) -> Result<()> {
         magic_program: &a.magic_program.to_account_info(),
         magic_fee_vault: &a.magic_fee_vault.to_account_info(),
     };
-    send_courier(&mut a.courier, &trader, &a.custody, &magic, now)
+    send_courier(&mut a.courier, &trader, &a.custody, &magic, now, 0)
 }
 
 /// `Withdraw`'s accounts, then the courier.
@@ -983,14 +987,20 @@ pub struct CourierWithdraw<'info> {
 /// commits MagicBlock no longer delivers. A courier that cannot be sent is an
 /// error, which rolls the withdrawal back: nothing leaves the trading balance
 /// without being on its way to Solana.
+///
+/// The courier also carries what a USDPR share is worth at this moment, and
+/// its delivery shows that on the mint before it pays: USDPR arriving in a
+/// wallet is shown at what it cost. The withdrawal's own delivery does it,
+/// which the trader has paid for (`fund_courier`): no save is involved.
 fn withdraw_by_courier(a: &mut CourierWithdraw, now: i64) -> Result<()> {
+    let index = usdp_index(&a.ledger.to_account_info())?;
     logic::mark_relayed(&mut a.trader, now);
     let magic = MagicAccounts {
         magic_context: &a.magic_context.to_account_info(),
         magic_program: &a.magic_program.to_account_info(),
         magic_fee_vault: &a.magic_fee_vault.to_account_info(),
     };
-    send_courier(&mut a.courier, &a.trader, &a.custody, &magic, now)
+    send_courier(&mut a.courier, &a.trader, &a.custody, &magic, now, index)
 }
 
 /// `withdraw` by courier: the same withdrawal, carried to Solana by a courier

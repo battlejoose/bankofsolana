@@ -383,7 +383,14 @@ pub struct Courier {
     pub usdp_credited: u64,
     pub usdc_withdrawn: u64,
     pub usdp_withdrawn: u64,
-    pub reserved: [u64; 4],
+    /// What one USDPR share was worth on the rollup when the message was
+    /// loaded (the ledger's index, times `SCALE`): the delivery shows it on
+    /// the mint before it pays, so a wallet shows USDPR at what it is worth.
+    /// 0 = none carried (a `relay`, which does not read the ledger, or a
+    /// message written before this field: it was the first of four spare
+    /// words, so the account is the size it always was).
+    pub usdp_index: u64,
+    pub reserved: [u64; 3],
 }
 
 impl Courier {

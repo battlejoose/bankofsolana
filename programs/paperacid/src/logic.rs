@@ -240,17 +240,35 @@ pub fn courier_cost(sends: u64) -> u64 {
 }
 
 /// Loads the courier with the trader's counters, for the custody the rollup
-/// sees. The message is a copy of rollup state: nothing in it is chosen by
-/// the caller.
-pub fn courier_load(courier: &mut Courier, trader: &Trader, custody: &Custody, now: i64) {
+/// sees, and with what one USDPR share is worth now (`usdp_index`, the
+/// ledger's; 0 when the sender does not read the ledger). The message is a
+/// copy of rollup state: nothing in it is chosen by the caller.
+pub fn courier_load(courier: &mut Courier, trader: &Trader, custody: &Custody, now: i64, usdp_index: u64) {
     courier.owner = trader.owner;
     courier.generation = custody.legacy_last_claim_id;
     courier.usdc_credited = trader.usdc_credited;
     courier.usdp_credited = trader.usdp_credited;
     courier.usdc_withdrawn = trader.usdc_withdrawn;
     courier.usdp_withdrawn = trader.usdp_withdrawn;
+    courier.usdp_index = usdp_index;
     courier.sent_at = now.max(1);
     courier.sends = courier.sends.saturating_add(1);
+}
+
+/// The multiplier the USDPR mint should show for `index`, when that is more
+/// than the `shown` one: `index / SCALE`. None when there is nothing to do:
+/// no index was carried (0), it is not an index (below `SCALE`, where the
+/// index starts), or the mint already shows as much.
+///
+/// Only ever more: the index only rises, but what carries it to Solana (a
+/// save, each courier) can arrive in any order, and a balance in a wallet
+/// must never be shown going down.
+pub fn raised_multiplier(index: u128, shown: f64) -> Option<f64> {
+    if index < SCALE {
+        return None;
+    }
+    let multiplier = index as f64 / SCALE as f64;
+    (multiplier.is_finite() && multiplier > shown).then_some(multiplier)
 }
 
 /// Records that the trader's withdrawals are on their way to Solana by

@@ -107,17 +107,35 @@ fn burn_usdp<'info>(
     Ok(())
 }
 
-/// Shows the index on the mint: its multiplier becomes `usdp_index / SCALE`,
-/// which is what every wallet scales its USDPR balance by. Does nothing when
-/// the mint already shows it (new multiplier at 218 of the mint account).
-fn sync_multiplier<'info>(config: &Account<'info, Config>, mint: &AccountInfo<'info>, token_2022: &AccountInfo<'info>) -> Result<()> {
-    let multiplier = (config.usdp_index as f64 / logic::SCALE as f64).to_le_bytes();
-    {
+/// Shows `index` on the mint: its multiplier becomes `index / SCALE`, which
+/// is what every wallet scales its USDPR balance by. Only ever raises it, and
+/// does nothing when there is nothing to raise (`logic::raised_multiplier`;
+/// the mint's new multiplier is at 218 of its account). Two things bring an
+/// index to Solana: a save (the ledger's, mirrored in the config) and every
+/// courier (the ledger's when the withdrawal was sent).
+///
+/// It is called in front of payouts, so it must not be able to fail where a
+/// payout would not: the mint is the fixed one, whose multiplier authority is
+/// the config, and a multiplier from an index of at least `SCALE` is one the
+/// token program accepts. A mint that is not there yet is left alone.
+fn raise_multiplier<'info>(
+    config: &Account<'info, Config>,
+    mint: &AccountInfo<'info>,
+    token_2022: &AccountInfo<'info>,
+    index: u128,
+) -> Result<()> {
+    let multiplier = {
         let data = mint.try_borrow_data()?;
-        if data.len() < USDPR_MINT_SPACE || data[218..226] == multiplier {
+        if data.len() < USDPR_MINT_SPACE {
             return Ok(());
         }
-    }
+        let mut shown = [0u8; 8];
+        shown.copy_from_slice(&data[218..226]);
+        match logic::raised_multiplier(index, f64::from_le_bytes(shown)) {
+            Some(multiplier) => multiplier.to_le_bytes(),
+            None => return Ok(()),
+        }
+    };
     // ScaledUiAmount::UpdateMultiplier { multiplier, effective_timestamp: 0 (now) }.
     let mut data = vec![43u8, 1];
     data.extend_from_slice(&multiplier);
@@ -754,12 +772,18 @@ struct Payout<'a, 'info> {
 /// Sends the owner what `snapshot` says left the trading account: USDC from
 /// the vault, USDPR minted share for share. The one settlement both roads end
 /// in: the trader's own commit (`apply`) and a courier's (`apply_courier`).
+///
+/// `usdp_index` is what a share was worth when a courier was sent (0: none).
+/// The mint shows it first, so the USDPR minted here, and every USDPR already
+/// in a wallet, is shown at that worth.
 fn settle<'info>(
     config: &mut Account<'info, Config>,
     custody: &mut Account<'info, Custody>,
     snapshot: &TraderSnapshot,
     p: &Payout<'_, 'info>,
+    usdp_index: u64,
 ) -> Result<()> {
+    raise_multiplier(config, p.usdp_mint, p.token_2022, usdp_index as u128)?;
     let owner = custody.owner;
     let usdc_ok = usdc_payable(p.owner_usdc, &config.usdc_mint, &owner);
     let usdp_ok = usdp_payable(p.owner_usdp, &owner);
@@ -793,7 +817,8 @@ pub fn handle_apply(ctx: Context<Apply>) -> Result<()> {
         token_program: &a.token_program.to_account_info(),
         token_2022: &a.token_2022.to_account_info(),
     };
-    settle(&mut a.config, &mut a.custody, &snapshot, &payout)
+    // A committed Trader carries no index of its own.
+    settle(&mut a.config, &mut a.custody, &snapshot, &payout, 0)
 }
 
 // ----- couriers: the second road to Solana -----
@@ -895,7 +920,7 @@ pub fn handle_apply_courier(ctx: Context<ApplyCourier>) -> Result<()> {
         token_program: &a.token_program.to_account_info(),
         token_2022: &a.token_2022.to_account_info(),
     };
-    settle(&mut a.config, &mut a.custody, &snapshot, &payout)
+    settle(&mut a.config, &mut a.custody, &snapshot, &payout, courier.usdp_index)
 }
 
 // ----- close_trader (Magic Action target after undelegation) -----
@@ -1274,7 +1299,7 @@ pub fn handle_convert_operations(ctx: Context<ConvertOperations>) -> Result<()> 
         (ledger.sol_price, ledger.saved_at)
     };
     // Wallets scale every USDPR balance by the index: show the new one.
-    sync_multiplier(&a.config, &a.usdp_mint.to_account_info(), &a.token_2022.to_account_info())?;
+    raise_multiplier(&a.config, &a.usdp_mint.to_account_info(), &a.token_2022.to_account_info(), a.config.usdp_index)?;
     // Mainnet sells nothing here: the costs stay on the rollup, where they pay
     // whoever sells the Reserve SOL (`sell_sol`). What follows is the devnet
     // stand-in for an exchange, which bucket 5 no longer feeds either.
